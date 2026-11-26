@@ -177,11 +177,13 @@ namespace snd_core
 			cemuLog_log(LogType::APIErrors, "AXSetMultiVoiceDeviceMix: MultiVoice {} has invalid channel count ({})", MEMPTR(mv), mv->channelCount);
 			return 0;
 		}
+		constexpr sint32 outputChannels[AX_TV_CHANNEL_COUNT] = {0, 1, 5, 4, 2, 3}; // multi voice uses a different channel order
 		for (auto voiceChannel = 0; voiceChannel < mv->channelCount; ++voiceChannel)
 		{
 			std::array<std::array<AXCHMIX2, AX_BUS_COUNT>, AX_TV_CHANNEL_COUNT> mix{};
-			mix[voiceChannel][busIndex].vol = vol;
-			mix[voiceChannel][busIndex].delta = delta;
+			sint32 outputChannel = outputChannels[voiceChannel];
+			mix[outputChannel][busIndex].vol = vol;
+			mix[outputChannel][busIndex].delta = delta;
 			const auto res = AXSetVoiceDeviceMix(mv->voice[voiceChannel], deviceType, deviceIndex, &mix[0][0]);
 			if (res != 0)
 				return res;

@@ -192,7 +192,7 @@ namespace snd_core
 		cemuLog_log(LogType::SoundAPI, "AXGetDeviceMode({})", hCPU->gpr[3]);
 		ppcDefineParamS32(device, 0);
 		ppcDefineParamU32BEPtr(mode, 1);
-		*mode = AXGetDeviceMode(device);
+		*mode = AXGetDeviceModeInternal(device);
 		osLib_returnFromFunction(hCPU, 0);
 	}
 

@@ -577,7 +577,6 @@ namespace snd_core
 		}
 		else if (device == AX_DEV_RMT)
 		{
-			cemu_assert_debug(false);
 			channelCount = AX_RMT_CHANNEL_COUNT;
 			voiceMix = internal->deviceMixRMT + deviceIndex * (AX_BUS_COUNT * AX_RMT_CHANNEL_COUNT);
 			deviceMixMask = internal->deviceMixMaskRMT + deviceIndex * AX_BUS_COUNT;
@@ -613,7 +612,7 @@ namespace snd_core
 		std::array<std::array<AXCHMIX2, AX_BUS_COUNT>, 6> deviceMix {};
 		uint32 busCount;
 		uint32 channelCount;
-		if (AXGetDeviceMode(AX_DEV_TV) == AX_MODE_STEREO)
+		if (AXGetDeviceModeInternal(AX_DEV_TV) == AX_MODE_STEREO)
 		{
 			busCount = 4;
 			channelCount = 2;

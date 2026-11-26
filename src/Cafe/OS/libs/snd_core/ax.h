@@ -291,13 +291,14 @@ namespace snd_core
 	void AXOut_SubmitTVFrame(sint32 frameIndex);
 	void AXOut_SubmitDRCFrame(sint32 frameIndex);
 
-	sint32 AXGetDeviceMode(sint32 device);
+	sint32 AXGetDeviceModeInternal(sint32 device);
 
 	extern uint32 numProcessedFrames;
 
 	// AUX
 
 	void AXAux_Init();
+	void AXAux_ResetRMTCallbacks(bool resetContext);
 
 	void AXAux_Process();
 	
