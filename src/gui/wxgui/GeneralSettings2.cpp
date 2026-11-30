@@ -285,47 +285,63 @@ wxPanel* GeneralSettings2::AddGeneralPage(wxNotebook* notebook)
 			box_sizer->Add(third_row, 0, wxEXPAND, 5);
 		}
 
-#if ENABLE_GAMEPAD_RTP
-		m_rtp_streaming_panel = new wxPanel(panel);
-		auto* rtp_sizer = new wxBoxSizer(wxVERTICAL);
-		auto* rtp_grid = new wxFlexGridSizer(2, 4, 5, 5);
-		rtp_grid->AddGrowableCol(1);
+		general_panel_sizer->Add(box_sizer, 0, wxEXPAND | wxALL, 5);
+	}
 
-		rtp_grid->Add(new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Destination")), 0, wxALIGN_CENTER_VERTICAL);
-		auto* destination_sizer = new wxBoxSizer(wxHORIZONTAL);
+#if ENABLE_GAMEPAD_RTP
+	{
+		auto* rtp_box = new wxStaticBox(panel, wxID_ANY, _("Gamepad Screen RTP"));
+		m_rtp_box_sizer = new wxStaticBoxSizer(rtp_box, wxVERTICAL);
+
+		m_rtp_streaming_panel = new wxPanel(rtp_box);
+		auto* rtp_sizer = new wxBoxSizer(wxVERTICAL);
+		auto* rtp_grid = new wxFlexGridSizer(3, 2, 5, 5);
+		rtp_grid->AddGrowableCol(1);
+		const wxSize rtp_label_size{120, -1};
+
+		auto* destination_label = new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Destination"));
+		destination_label->SetMinSize(rtp_label_size);
+		rtp_grid->Add(destination_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
 		m_rtp_address = new wxTextCtrl(m_rtp_streaming_panel, wxID_ANY);
+		auto* destination_sizer = new wxBoxSizer(wxHORIZONTAL);
 		destination_sizer->Add(m_rtp_address, 1, wxEXPAND);
 		destination_sizer->Add(new wxStaticText(m_rtp_streaming_panel, wxID_ANY, ":"), 0,
-			wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 4);
+							   wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 4);
 		m_rtp_port = new wxSpinCtrl(m_rtp_streaming_panel, wxID_ANY, wxEmptyString,
-			wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1,
-			std::numeric_limits<uint16_t>::max());
+									wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1,
+									std::numeric_limits<uint16_t>::max());
 		m_rtp_port->SetMinSize({80, -1});
 		destination_sizer->Add(m_rtp_port, 0, wxEXPAND);
 		rtp_grid->Add(destination_sizer, 1, wxEXPAND);
 
-		rtp_grid->Add(new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Frame rate")), 0, wxALIGN_CENTER_VERTICAL);
+		auto* fps_label = new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Frame rate"));
+		fps_label->SetMinSize(rtp_label_size);
+		rtp_grid->Add(fps_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
 		m_rtp_fps = new wxSpinCtrl(m_rtp_streaming_panel, wxID_ANY, wxEmptyString,
-			wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, 120);
-		rtp_grid->Add(m_rtp_fps, 0, wxEXPAND);
+								   wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, 120);
+		rtp_grid->Add(m_rtp_fps, 1, wxEXPAND);
 
-		rtp_grid->Add(new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Bitrate (kbps)")), 0, wxALIGN_CENTER_VERTICAL);
+		auto* bitrate_label = new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Bitrate (kbps)"));
+		bitrate_label->SetMinSize(rtp_label_size);
+		rtp_grid->Add(bitrate_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
 		m_rtp_bitrate = new wxSpinCtrl(m_rtp_streaming_panel, wxID_ANY, wxEmptyString,
-			wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 100, 50000);
-		rtp_grid->Add(m_rtp_bitrate, 0, wxEXPAND);
+									   wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 100, 50000);
+		rtp_grid->Add(m_rtp_bitrate, 1, wxEXPAND);
 
 		rtp_sizer->Add(rtp_grid, 0, wxEXPAND | wxALL, 5);
 		m_rtp_streaming_panel->SetSizer(rtp_sizer);
-		general_panel_sizer->Add(m_rtp_streaming_panel, 0, wxEXPAND);
-		m_host_gamepad_screen_rtp->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
-			m_rtp_streaming_panel->Show(m_host_gamepad_screen_rtp->IsChecked());
-			m_rtp_streaming_panel->GetParent()->Layout();
-			m_rtp_streaming_panel->GetParent()->GetSizer()->Fit(m_rtp_streaming_panel->GetParent());
-		});
-#endif
+		m_rtp_box_sizer->Add(m_rtp_streaming_panel, 0, wxEXPAND);
 
-		general_panel_sizer->Add(box_sizer, 0, wxEXPAND | wxALL, 5);
+		m_host_gamepad_screen_rtp->Bind(wxEVT_CHECKBOX, [this, rtp_box](wxCommandEvent&) {
+			const bool checked = m_host_gamepad_screen_rtp->IsChecked();
+			m_rtp_box_sizer->Show(checked);
+			rtp_box->Show(checked);
+			rtp_box->GetParent()->Layout();
+		});
+
+		general_panel_sizer->Add(m_rtp_box_sizer, 0, wxEXPAND | wxALL, 5);
 	}
+#endif
 
 	{
 		auto* outerMlcBox = new wxStaticBox(panel, wxID_ANY, _("Custom MLC path"));

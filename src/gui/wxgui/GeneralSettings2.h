@@ -59,6 +59,7 @@ private:
 #if ENABLE_GAMEPAD_RTP
 	wxCheckBox* m_host_gamepad_screen_rtp;
 	wxPanel* m_rtp_streaming_panel;
+	wxStaticBoxSizer* m_rtp_box_sizer;
 	wxTextCtrl* m_rtp_address;
 	wxSpinCtrl* m_rtp_port;
 	wxSpinCtrl* m_rtp_fps;
