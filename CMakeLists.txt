@@ -220,6 +220,10 @@ if (ENABLE_METAL)
     add_compile_definitions(ENABLE_METAL)
 endif()
 
+if (ENABLE_GAMEPAD_RTP)
+	add_compile_definitions(ENABLE_GAMEPAD_RTP)
+endif()
+
 if (ENABLE_DISCORD_RPC)
 	add_compile_definitions(ENABLE_DISCORD_RPC)
 endif()
