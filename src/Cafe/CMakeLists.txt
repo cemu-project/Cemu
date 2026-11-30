@@ -626,7 +626,7 @@ if(ENABLE_GAMEPAD_RTP)
 
   if(APPLE)
     target_sources(CemuCafe PRIVATE
-      HW/Latte/Renderer/GamepadRTPStream/Platform/macOS.cpp
+      HW/Latte/Renderer/GamepadRTPStream/Platform/macOS.mm
     )
     target_link_libraries(CemuCafe PRIVATE
       "-framework CoreMedia"
