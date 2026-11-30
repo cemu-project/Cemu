@@ -334,6 +334,9 @@ void MetalRenderer::Initialize()
 
 void MetalRenderer::Shutdown()
 {
+#if ENABLE_GAMEPAD_RTP
+    GamepadRTPStream::Shutdown();
+#endif
     // TODO: should shutdown both layers
     ImGui_ImplMetal_Shutdown();
     CommitCommandBuffer();
