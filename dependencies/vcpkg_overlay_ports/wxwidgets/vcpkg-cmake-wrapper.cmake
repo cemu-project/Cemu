@@ -71,13 +71,11 @@ endif()
 
 if(WIN32 AND "@VCPKG_LIBRARY_LINKAGE@" STREQUAL "static" AND NOT "wx::core" IN_LIST wxWidgets_LIBRARIES)
     find_package(EXPAT QUIET)
-    find_package(JPEG QUIET)
     find_package(PNG QUIET)
     find_package(TIFF QUIET)
     find_package(ZLIB QUIET)
     list(APPEND wxWidgets_LIBRARIES
         ${EXPAT_LIBRARIES}
-        ${JPEG_LIBRARIES}
         ${PNG_LIBRARIES}
         ${TIFF_LIBRARIES}
         ${ZLIB_LIBRARIES}

@@ -106,11 +106,11 @@ vcpkg_cmake_configure(
         -DwxUSE_REGEX=sys
         -DwxUSE_ZLIB=sys
         -DwxUSE_EXPAT=sys
-        -DwxUSE_LIBJPEG=sys
+        -DwxUSE_LIBJPEG=OFF
         -DwxUSE_LIBPNG=sys
         -DwxUSE_LIBTIFF=sys
         -DwxUSE_NANOSVG=sys
-        -DwxUSE_LIBWEBP=sys
+        -DwxUSE_LIBWEBP=OFF
         -DwxUSE_GLCANVAS=ON
         -DwxUSE_LIBGNOMEVFS=OFF
         -DwxUSE_LIBNOTIFY=OFF

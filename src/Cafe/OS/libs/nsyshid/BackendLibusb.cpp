@@ -1,5 +1,12 @@
 #include "BackendLibusb.h"
 
+// for timeval
+#ifdef _WIN32
+#include <WinSock2.h>
+#else
+#include <sys/time.h>
+#endif
+
 namespace nsyshid::backend::libusb
 {
 	BackendLibusb::BackendLibusb()

@@ -29,9 +29,7 @@
       "name": "libiconv",
       "platform": "!windows"
     },
-    "libjpeg-turbo",
     "libpng",
-    "libwebp",
     "nanosvg",
     "opengl",
     {

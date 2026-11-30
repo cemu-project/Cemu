@@ -1,7 +1,7 @@
 {
   "name": "cemu",
   "version-string": "1.0",
-  "builtin-baseline": "f0fb3ddba5135b80982668de39dbaa139c00d281",
+  "builtin-baseline": "f116e96adc14724101579838bd227b6ebb766d4a",
   "dependencies": [
     "pugixml",
     "zlib",
@@ -60,7 +60,6 @@
       "name": "tiff",
       "default-features": false,
       "features": [
-        "jpeg",
         "zip"
       ]
     },
@@ -70,10 +69,6 @@
     {
       "name": "glslang",
       "version": "15.1.0"
-    },
-    {
-      "name": "sdl3",
-      "version": "3.4.10"
     },
     {
       "name": "wxwidgets",
