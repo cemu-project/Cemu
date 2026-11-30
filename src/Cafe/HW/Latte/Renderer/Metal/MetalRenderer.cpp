@@ -13,6 +13,7 @@
 #include "Cafe/HW/Latte/Renderer/Metal/MetalQuery.h"
 #include "Cafe/HW/Latte/Renderer/Metal/LatteToMtl.h"
 #include "Cafe/HW/Latte/Renderer/Metal/UtilityShaderSource.h"
+#include "Cafe/HW/Latte/Renderer/GamepadRTPStream.h"
 
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/Core/LatteIndices.h"
@@ -395,10 +396,21 @@ void MetalRenderer::SwapBuffers(bool swapTV, bool swapDRC)
 }
 
 void MetalRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool padView) {
+#if ENABLE_GAMEPAD_RTP
+    // this seems like a nice place to grab the frame for the gamepad RTP stream
+    // check if we need to capture the frame, and then submit it at the end of the function
+	const bool screenshotRequested = m_screenshot_requested || m_screenshot_state != ScreenshotState::None;
+	const bool rtpRequested = padView && GamepadRTPStream::ShouldCaptureFrame();
+	if (!screenshotRequested && !rtpRequested)
+		return;
+#else
 	if (!m_screenshot_requested && m_screenshot_state == ScreenshotState::None)
 		return;
+	const bool screenshotRequested = true;
+	const bool rtpRequested = false;
+#endif
 
-	if (m_mainLayer.GetDrawable())
+	if (screenshotRequested && m_mainLayer.GetDrawable())
 	{
 		// we already took a pad view screenshow and want a main window screenshot
 		if (m_screenshot_state == ScreenshotState::Main && padView)
@@ -461,8 +473,12 @@ void MetalRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool padV
 		break;
 	}
 
-	if (formatValid)
+	if (formatValid && screenshotRequested)
 		SaveScreenshot(rgb_data, width, height, !padView);
+#if ENABLE_GAMEPAD_RTP
+	if (formatValid && rtpRequested)
+		GamepadRTPStream::SubmitFrame(std::move(rgb_data), width, height);
+#endif
 }
 
 void MetalRenderer::DrawBackbufferQuad(LatteTextureView* texView, RendererOutputShader* shader, bool useLinearTexFilter,

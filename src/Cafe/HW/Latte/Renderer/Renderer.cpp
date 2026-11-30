@@ -4,6 +4,8 @@
 #include "config/CemuConfig.h"
 #include "Cafe/HW/Latte/Core/LatteOverlay.h"
 
+#include "Cafe/HW/Latte/Renderer/GamepadRTPStream.h"
+
 #include <imgui.h>
 #include "imgui/imgui_extension.h"
 #include <png.h>
@@ -65,6 +67,9 @@ void Renderer::Initialize()
 
 void Renderer::Shutdown()
 {
+#if ENABLE_GAMEPAD_RTP
+	GamepadRTPStream::Shutdown();
+#endif
 	// imgui
 	ImGui::DestroyContext(imguiTVContext);
 	ImGui::DestroyContext(imguiPadContext);

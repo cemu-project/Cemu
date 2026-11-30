@@ -55,6 +55,16 @@ private:
 	wxCheckBox* m_auto_update, *m_receive_untested_releases, *m_save_screenshot;
 	wxCheckBox* m_disable_screensaver;
 	wxCheckBox* m_play_boot_sound;
+
+#if ENABLE_GAMEPAD_RTP
+	wxCheckBox* m_host_gamepad_screen_rtp;
+	wxPanel* m_rtp_streaming_panel;
+	wxTextCtrl* m_rtp_address;
+	wxSpinCtrl* m_rtp_port;
+	wxSpinCtrl* m_rtp_fps;
+	wxSpinCtrl* m_rtp_bitrate;
+#endif
+
 #if BOOST_OS_WINDOWS
 	wxChoice* m_msw_theme;
 #endif
