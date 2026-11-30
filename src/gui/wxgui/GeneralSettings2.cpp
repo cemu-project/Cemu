@@ -17,10 +17,6 @@
 
 #include "config/CemuConfig.h"
 #include "config/NetworkSettings.h"
-#if ENABLE_GAMEPAD_RTP
-#include "Cafe/HW/Latte/Renderer/GamepadRTPStream.h"
-#endif
-
 #include "audio/IAudioAPI.h"
 #if BOOST_OS_WINDOWS
 #include "audio/DirectSoundAPI.h"
@@ -1200,19 +1196,11 @@ void GeneralSettings2::StoreConfig()
 	config.play_boot_sound = m_play_boot_sound->IsChecked();
 	config.disable_screensaver = m_disable_screensaver->IsChecked();
 #if ENABLE_GAMEPAD_RTP
-	const bool rtpSettingsChanged =
-		config.host_gamepad_screen_rtp.GetValue() != m_host_gamepad_screen_rtp->IsChecked() ||
-		config.rtp_address.GetValue() != m_rtp_address->GetValue().utf8_string() ||
-		config.rtp_port.GetValue() != m_rtp_port->GetValue() ||
-		config.rtp_fps.GetValue() != m_rtp_fps->GetValue() ||
-		config.rtp_bitrate_kbps.GetValue() != m_rtp_bitrate->GetValue();
 	config.host_gamepad_screen_rtp = m_host_gamepad_screen_rtp->IsChecked();
 	config.rtp_address = m_rtp_address->GetValue().utf8_string();
 	config.rtp_port = m_rtp_port->GetValue();
 	config.rtp_fps = m_rtp_fps->GetValue();
 	config.rtp_bitrate_kbps = m_rtp_bitrate->GetValue();
-	if (rtpSettingsChanged)
-		GamepadRTPStream::Shutdown();
 #endif
 	// toggle while a game is running
 	if (CafeSystem::IsTitleRunning())
