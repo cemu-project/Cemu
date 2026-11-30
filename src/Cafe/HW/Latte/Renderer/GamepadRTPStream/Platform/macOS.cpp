@@ -1,11 +1,13 @@
 #include "Cafe/HW/Latte/Renderer/GamepadRTPStream/Platform.h"
 #include "Cafe/HW/Latte/Renderer/GamepadRTPStream/GamepadRTPStream.h"
+#include "Cafe/HW/Latte/Renderer/Metal/MetalRenderer.h"
 #include "util/helpers/helpers.h"
 #include "util/highresolutiontimer/HighResolutionTimer.h"
 
 #include <CoreMedia/CMBlockBuffer.h>
 #include <CoreMedia/CMSampleBuffer.h>
 #include <CoreVideo/CVPixelBuffer.h>
+#include <IOSurface/IOSurfaceRef.h>
 #include <VideoToolbox/VideoToolbox.h>
 
 #include <atomic>
@@ -46,11 +48,116 @@ namespace
 
 			std::unique_lock lock(m_shutdownMutex);
 			const bool callbacksFinished = m_shutdownCondition.wait_for(lock,
-				std::chrono::seconds(5),
-				[this]() { return m_activeEncodeCallbacks.load() == 0; });
+																		std::chrono::seconds(5),
+																		[this]() { return m_activeEncodeCallbacks.load() == 0; });
 			if (!callbacksFinished)
 				cemuLog_log(LogType::Force,
-					"RTP: timed out waiting for VideoToolbox encode callbacks");
+							"RTP: timed out waiting for VideoToolbox encode callbacks");
+			if (m_computePipeline)
+				m_computePipeline->release();
+			if (m_computeFunction)
+				m_computeFunction->release();
+			if (m_computeLibrary)
+				m_computeLibrary->release();
+		}
+
+		void Submit(MetalRenderer* renderer, MTL::Texture* sourceTexture)
+		{
+			bool expected = false;
+			if (!renderer || !sourceTexture ||
+				m_stopping ||
+				!m_pendingCapture.compare_exchange_strong(expected, true))
+				return;
+
+			if (!InitializeComputePipeline(renderer->GetDevice()) || !InitializeSession())
+			{
+				m_pendingCapture = false;
+				return;
+			}
+
+			CFMutableDictionaryRef pixelAttributes = CFDictionaryCreateMutable(
+				kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+				&kCFTypeDictionaryValueCallBacks);
+			CFNumberRef pixelFormat = CreateNumber(kCVPixelFormatType_32BGRA);
+			CFNumberRef width = CreateNumber(m_width);
+			CFNumberRef height = CreateNumber(m_height);
+			CFDictionaryRef iosurfaceProperties =
+				CFDictionaryCreate(kCFAllocatorDefault, nullptr, nullptr, 0,
+								   &kCFTypeDictionaryKeyCallBacks,
+								   &kCFTypeDictionaryValueCallBacks);
+			CFDictionarySetValue(pixelAttributes, kCVPixelBufferPixelFormatTypeKey, pixelFormat);
+			CFDictionarySetValue(pixelAttributes, kCVPixelBufferWidthKey, width);
+			CFDictionarySetValue(pixelAttributes, kCVPixelBufferHeightKey, height);
+			CFDictionarySetValue(pixelAttributes, kCVPixelBufferIOSurfacePropertiesKey, iosurfaceProperties);
+			CFDictionarySetValue(pixelAttributes, kCVPixelBufferMetalCompatibilityKey, kCFBooleanTrue);
+			CFRelease(pixelFormat);
+			CFRelease(width);
+			CFRelease(height);
+			CFRelease(iosurfaceProperties);
+
+			CVPixelBufferRef pixelBuffer = nullptr;
+			CVReturn status = CVPixelBufferCreate(
+				kCFAllocatorDefault, m_width, m_height,
+				kCVPixelFormatType_32BGRA, pixelAttributes, &pixelBuffer);
+			CFRelease(pixelAttributes);
+			if (status != kCVReturnSuccess || !pixelBuffer)
+			{
+				m_pendingCapture = false;
+				return;
+			}
+
+			MTL::TextureDescriptor* descriptor = MTL::TextureDescriptor::alloc()->init();
+			descriptor->setTextureType(MTL::TextureType2D);
+			descriptor->setPixelFormat(MTL::PixelFormatBGRA8Unorm);
+			descriptor->setWidth(m_width);
+			descriptor->setHeight(m_height);
+			descriptor->setMipmapLevelCount(1);
+			descriptor->setUsage(MTL::TextureUsageShaderWrite);
+			descriptor->setStorageMode(MTL::StorageModeShared);
+			MTL::Texture* destinationTexture = renderer->GetDevice()->newTexture(
+				descriptor, CVPixelBufferGetIOSurface(pixelBuffer), 0);
+			descriptor->release();
+			if (!destinationTexture)
+			{
+				CVPixelBufferRelease(pixelBuffer);
+				m_pendingCapture = false;
+				return;
+			}
+
+			MTL::ComputeCommandEncoder* encoder = renderer->GetComputeCommandEncoder();
+			encoder->setComputePipelineState(m_computePipeline);
+			encoder->setTexture(sourceTexture, 0);
+			encoder->setTexture(destinationTexture, 1);
+			const uint32_t applySRGBEncoding =
+				LatteGPUState.drcBufferUsesSRGB ? 1 : 0;
+			encoder->setBytes(&applySRGBEncoding, sizeof(applySRGBEncoding), 0);
+			const MTL::Size threadsPerThreadgroup = {
+				m_computePipeline->threadExecutionWidth(),
+				std::max<NS::UInteger>(1,
+									   m_computePipeline->maxTotalThreadsPerThreadgroup() /
+										   m_computePipeline->threadExecutionWidth()),
+				1};
+			encoder->dispatchThreads(
+				{static_cast<NS::UInteger>(m_width),
+				 static_cast<NS::UInteger>(m_height), 1},
+				threadsPerThreadgroup);
+			renderer->EndEncoding();
+
+			const uint64_t submitTimestampUs = HighResolutionTimer::ticksToMicroseconds(
+				HighResolutionTimer::now().getTick());
+			MTL::CommandBuffer* commandBuffer =
+				renderer->GetCurrentCommandBuffer()->retain();
+			commandBuffer->addCompletedHandler(
+				[this, pixelBuffer, commandBuffer, submitTimestampUs](MTL::CommandBuffer* completedBuffer) {
+					if (completedBuffer->status() == MTL::CommandBufferStatusCompleted &&
+						!m_stopping)
+						EncodeCompletedFrame(pixelBuffer, submitTimestampUs);
+					commandBuffer->release();
+					CVPixelBufferRelease(pixelBuffer);
+					m_pendingCapture = false;
+				});
+			renderer->CommitCommandBuffer();
+			destinationTexture->release();
 		}
 
 		// Submit the frame to encode, called from screenshot function in the rendering loop
@@ -95,14 +202,11 @@ namespace
 			}
 			CVPixelBufferUnlockBaseAddress(pixelBuffer, 0);
 
-			// create timestamp for the frame based on current time
-			const uint64_t nowUs = HighResolutionTimer::ticksToMicroseconds(
-				HighResolutionTimer::now().getTick());
-			const CMTime timestamp = CMTimeMake(static_cast<int64_t>(nowUs), 1000000);
-			CVPixelBufferRetain(pixelBuffer);
-
 			CFMutableDictionaryRef frameProperties = nullptr;
 			const uint64_t frameIndex = m_encodedFrameIndex++;
+			const CMTime timestamp = CMTimeMake(static_cast<int64_t>(frameIndex), m_fps);
+			CVPixelBufferRetain(pixelBuffer);
+
 			// force an i-frame once per second
 			if (frameIndex % m_fps == 0)
 			{
@@ -157,6 +261,105 @@ namespace
 		static CFNumberRef CreateNumber(int32_t value)
 		{
 			return CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type, &value);
+		}
+
+		bool InitializeComputePipeline(MTL::Device* device)
+		{
+			if (m_computePipeline && m_computeDevice == device)
+				return true;
+
+			const char* source = R"(
+				#include <metal_stdlib>
+				using namespace metal;
+				kernel void cemuRtpScale(
+					texture2d<float, access::read> source [[texture(0)]],
+					texture2d<float, access::write> destination [[texture(1)]],
+					constant uint& applySRGBEncoding [[buffer(0)]],
+					uint2 gid [[thread_position_in_grid]]) {
+					uint2 size = uint2(destination.get_width(), destination.get_height());
+					if (gid.x >= size.x || gid.y >= size.y)
+						return;
+					uint2 sample = min(
+						uint2(gid.x * source.get_width() / size.x,
+							gid.y * source.get_height() / size.y),
+						uint2(source.get_width() - 1, source.get_height() - 1));
+					float4 color = source.read(sample);
+					if (applySRGBEncoding) {
+						for (uint channel = 0; channel < 3; ++channel) {
+							float linear = color[channel];
+							color[channel] = linear <= 0.0031308f
+								? 12.92f * linear
+								: 1.055f * pow(linear, 1.0f / 2.4f) - 0.055f;
+						}
+					}
+					destination.write(color, gid);
+				}
+			)";
+
+			NS::String* sourceString =
+				NS::String::string(source, NS::UTF8StringEncoding);
+			NS::Error* error = nullptr;
+			m_computeLibrary = device->newLibrary(sourceString, nullptr, &error);
+			if (!m_computeLibrary)
+			{
+				cemuLog_log(LogType::Force, "RTP: failed to compile Metal capture shader");
+				return false;
+			}
+			m_computeFunction = m_computeLibrary->newFunction(
+				NS::String::string("cemuRtpScale", NS::UTF8StringEncoding));
+			if (!m_computeFunction)
+				return false;
+			m_computePipeline =
+				device->newComputePipelineState(m_computeFunction, &error);
+			if (!m_computePipeline)
+				return false;
+			m_computeDevice = device;
+			return true;
+		}
+
+		void EncodeCompletedFrame(CVPixelBufferRef pixelBuffer,
+								  uint64_t submitTimestampUs)
+		{
+			const CMTime timestamp = CMTimeMake(
+				static_cast<int64_t>(submitTimestampUs), 1000000);
+			CVPixelBufferRetain(pixelBuffer);
+
+			CFMutableDictionaryRef frameProperties = nullptr;
+			const uint64_t frameIndex = m_encodedFrameIndex++;
+			if (frameIndex % m_fps == 0)
+			{
+				frameProperties = CFDictionaryCreateMutable(
+					kCFAllocatorDefault, 1,
+					&kCFTypeDictionaryKeyCallBacks,
+					&kCFTypeDictionaryValueCallBacks);
+				CFDictionarySetValue(frameProperties,
+									 kVTEncodeFrameOptionKey_ForceKeyFrame,
+									 kCFBooleanTrue);
+			}
+
+			OSStatus result;
+			{
+				std::scoped_lock lock(m_encodeMutex);
+				if (m_stopping || !m_session)
+				{
+					CVPixelBufferRelease(pixelBuffer);
+					if (frameProperties)
+						CFRelease(frameProperties);
+					return;
+				}
+				++m_activeEncodeCallbacks;
+				m_pendingEncodeCallbacks.emplace(pixelBuffer, true);
+				result = VTCompressionSessionEncodeFrame(
+					m_session, pixelBuffer, timestamp, kCMTimeInvalid,
+					frameProperties, pixelBuffer, nullptr);
+			}
+			if (frameProperties)
+				CFRelease(frameProperties);
+			if (result != noErr)
+			{
+				CancelEncodeCallback(pixelBuffer);
+				CVPixelBufferRelease(pixelBuffer);
+			}
 		}
 
 		bool InitializeSession()
@@ -306,8 +509,10 @@ namespace
 
 			// get presentation timestamp in microseconds
 			const CMTime presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer);
+			const CMTime presentationTimeUs = CMTimeConvertScale(
+				presentationTime, 1000000, kCMTimeRoundingMethod_RoundTowardZero);
 			const uint64_t timestampUs = static_cast<uint64_t>(
-				std::max(CMTimeGetSeconds(presentationTime), 0.0) * 1000000.0);
+				std::max<int64_t>(presentationTimeUs.value, 0));
 
 			// check if the frame is a keyframe
 			CFArrayRef attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, false);
@@ -384,6 +589,11 @@ namespace
 		std::atomic<uint32_t> m_activeEncodeCallbacks{};
 		std::unordered_map<void*, bool> m_pendingEncodeCallbacks;
 		std::atomic<bool> m_stopping{};
+		std::atomic<bool> m_pendingCapture{};
+		MTL::Device* m_computeDevice{};
+		MTL::Library* m_computeLibrary{};
+		MTL::Function* m_computeFunction{};
+		MTL::ComputePipelineState* m_computePipeline{};
 		VTCompressionSessionRef m_session{};
 		bool m_encodeErrorLogged{};
 	};
@@ -410,5 +620,17 @@ namespace GamepadRTPStream::Platform
 			worker = s_worker;
 		}
 		worker->Submit(std::move(rgbData), width, height);
+	}
+
+	void SubmitMetalFrame(MetalRenderer* renderer, MTL::Texture* texture)
+	{
+		std::shared_ptr<MetalVideoToolboxStream> worker;
+		{
+			std::scoped_lock lock(s_workerMutex);
+			if (!s_worker)
+				s_worker = std::make_shared<MetalVideoToolboxStream>();
+			worker = s_worker;
+		}
+		worker->Submit(renderer, texture);
 	}
 } // namespace GamepadRTPStream::Platform

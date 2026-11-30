@@ -165,4 +165,9 @@ void SendNAL(const uint8_t* nal, size_t size, uint64_t timestampUs, bool marker)
 		s_packetSender->SendNAL(nal, size, timestampUs, marker);
 	}
 }
+
+void SubmitMetalFrame(MetalRenderer* renderer, MTL::Texture* texture)
+{
+	Platform::SubmitMetalFrame(renderer, texture);
+}
 }

@@ -406,6 +406,17 @@ void MetalRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool padV
 	const bool rtpRequested = padView && GamepadRTPStream::ShouldCaptureFrame();
 	if (!screenshotRequested && !rtpRequested)
 		return;
+	if (rtpRequested && !screenshotRequested)
+	{
+		auto* texMtl = static_cast<LatteTextureMtl*>(texView->baseTexture);
+		GamepadRTPStream::SubmitMetalFrame(this, texMtl->GetTexture());
+		return;
+	}
+	if (rtpRequested)
+	{
+		auto* texMtl = static_cast<LatteTextureMtl*>(texView->baseTexture);
+		GamepadRTPStream::SubmitMetalFrame(this, texMtl->GetTexture());
+	}
 #else
 	if (!m_screenshot_requested && m_screenshot_state == ScreenshotState::None)
 		return;
@@ -478,10 +489,6 @@ void MetalRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool padV
 
 	if (formatValid && screenshotRequested)
 		SaveScreenshot(rgb_data, width, height, !padView);
-#if ENABLE_GAMEPAD_RTP
-	if (formatValid && rtpRequested)
-		GamepadRTPStream::SubmitFrame(std::move(rgb_data), width, height);
-#endif
 }
 
 void MetalRenderer::DrawBackbufferQuad(LatteTextureView* texView, RendererOutputShader* shader, bool useLinearTexFilter,
