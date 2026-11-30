@@ -17,6 +17,7 @@
 
 #include "config/CemuConfig.h"
 #include "config/NetworkSettings.h"
+
 #include "audio/IAudioAPI.h"
 #if BOOST_OS_WINDOWS
 #include "audio/DirectSoundAPI.h"
