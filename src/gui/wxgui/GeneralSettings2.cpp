@@ -311,13 +311,6 @@ wxPanel* GeneralSettings2::AddGeneralPage(wxNotebook* notebook)
 		destination_sizer->Add(m_rtp_port, 0, wxEXPAND);
 		rtp_grid->Add(destination_sizer, 1, wxEXPAND);
 
-		auto* fps_label = new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Frame rate"));
-		fps_label->SetMinSize(rtp_label_size);
-		rtp_grid->Add(fps_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
-		m_rtp_fps = new wxSpinCtrl(m_rtp_streaming_panel, wxID_ANY, wxEmptyString,
-								   wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, 120);
-		rtp_grid->Add(m_rtp_fps, 1, wxEXPAND);
-
 		auto* bitrate_label = new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Bitrate (kbps)"));
 		bitrate_label->SetMinSize(rtp_label_size);
 		rtp_grid->Add(bitrate_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
@@ -1200,7 +1193,6 @@ void GeneralSettings2::StoreConfig()
 	config.host_gamepad_screen_rtp = m_host_gamepad_screen_rtp->IsChecked();
 	config.rtp_address = m_rtp_address->GetValue().utf8_string();
 	config.rtp_port = m_rtp_port->GetValue();
-	config.rtp_fps = m_rtp_fps->GetValue();
 	config.rtp_bitrate_kbps = m_rtp_bitrate->GetValue();
 #endif
 	// toggle while a game is running
@@ -1967,7 +1959,6 @@ void GeneralSettings2::ApplyConfig()
 	m_host_gamepad_screen_rtp->SetValue(config.host_gamepad_screen_rtp);
 	m_rtp_address->SetValue(wxString::FromUTF8(config.rtp_address.GetValue()));
 	m_rtp_port->SetValue(config.rtp_port);
-	m_rtp_fps->SetValue(config.rtp_fps);
 	m_rtp_bitrate->SetValue(config.rtp_bitrate_kbps);
 	m_rtp_streaming_panel->Show(config.host_gamepad_screen_rtp);
 #endif

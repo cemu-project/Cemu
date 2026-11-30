@@ -62,7 +62,6 @@ private:
 	wxStaticBoxSizer* m_rtp_box_sizer;
 	wxTextCtrl* m_rtp_address;
 	wxSpinCtrl* m_rtp_port;
-	wxSpinCtrl* m_rtp_fps;
 	wxSpinCtrl* m_rtp_bitrate;
 #endif
 
