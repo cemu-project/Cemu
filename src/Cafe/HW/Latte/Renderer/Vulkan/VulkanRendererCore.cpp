@@ -5,11 +5,13 @@
 #include "Cafe/HW/Latte/Renderer/Vulkan/RendererShaderVk.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanPipelineCompiler.h"
 
+#include "Cafe/HW/Latte/Core/LatteBufferCache.h"
 #include "Cafe/HW/Latte/Core/LattePerformanceMonitor.h"
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "Cafe/HW/Latte/Core/LatteIndices.h"
-#include "Cafe/OS/libs/gx2/GX2.h"
+#include "Cafe/HW/Latte/Core/LatteSoftware.h"
+#include "Cafe/HW/MMU/MMU.h"
 #include "imgui/imgui_impl_vulkan.h"
 #include "Cafe/GameProfile/GameProfile.h"
 #include "util/helpers/helpers.h"
@@ -1086,10 +1088,10 @@ void VulkanRenderer::sync_inputTexturesChanged(bool withinFeedbackLoopRenderPass
 		else
 		{
 			// dst
-			dstStage |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			dstStage |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | m_graphicsShaderStageMask;
 			memoryBarrier.dstAccessMask |= VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
 
-			dstStage |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			dstStage |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | m_graphicsShaderStageMask;
 			memoryBarrier.dstAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
 		}
 
@@ -1138,10 +1140,10 @@ void VulkanRenderer::sync_RenderPassLoadTextures(CachedFBOVk* fboVk)
 		memoryBarrier.srcAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 
 		// dst
-		dstStage |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+		dstStage |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | m_graphicsShaderStageMask;
 		memoryBarrier.dstAccessMask |= VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
 
-		dstStage |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+		dstStage |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | m_graphicsShaderStageMask;
 		memoryBarrier.dstAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
 
 		vkCmdPipelineBarrier(m_state.currentCommandBuffer, srcStage, dstStage, 0, 1, &memoryBarrier, 0, nullptr, 0, nullptr);
@@ -1315,6 +1317,121 @@ void VulkanRenderer::draw_handleSpecialState5()
 		vpWidth, vpHeight);
 }
 
+// fallback for primitive RECT emulation, proper emulation requires geometry shaders or nv_fill_rectangle
+// unpacks vertex and index data of rects into pairs of triangles
+bool VulkanRenderer::draw_handleRECTFallback(uint32& count, MPTR& indexDataMPTR, LatteIndexType& indexType)
+{
+	auto& context = LatteGPUState.contextNew;
+	uint32* registers = context.GetRawView();
+	uint32 rectangleCount = count / 3;
+	if (rectangleCount != 1)
+		return false; // fallback currently only supports one rect
+	if (registers[mmVGT_STRMOUT_EN] != 0)
+		return false;
+
+	LatteFetchShader* fetchShader = LatteSHRC_GetActiveFetchShader();
+
+	uint32 vIdx[4];
+	vIdx[0] = 0;
+	vIdx[1] = 1;
+	vIdx[2] = 2;
+	if (indexType == LatteIndexType::AUTO)
+	{
+		vIdx[0] = 0;
+		vIdx[1] = 1;
+		vIdx[2] = 2;
+	}
+	else if (indexType == LatteIndexType::U16_BE)
+	{
+		MEMPTR<uint16be> indexBEU16(indexDataMPTR);
+		vIdx[0] = indexBEU16[0];
+		vIdx[1] = indexBEU16[1];
+		vIdx[2] = indexBEU16[2];
+	}
+	else
+		return false;
+	// we only handle indices in 0 to 3 range
+	if ((vIdx[0] | vIdx[1] | vIdx[2]) > 3)
+		return false;
+	if (vIdx[0] == vIdx[1] || vIdx[1] == vIdx[2] || vIdx[0] == vIdx[2])
+		return false;
+	vIdx[3] = (0+1+2+3) - vIdx[0] - vIdx[1] - vIdx[2];
+
+	const MPTR vsAddress = registers[mmSQ_PGM_START_VS] << 8;
+	const uint32 vsSize = registers[mmSQ_PGM_START_VS + 1] << 3;
+	LatteSoftware_setupVertexShader(fetchShader, memory_getPointerFromPhysicalOffset(vsAddress), vsSize);
+
+	LatteSoftware_executeVertex(vIdx[0]);
+	LatteReg_t posA = LatteSoftware_getPositionExport();
+	LatteSoftware_executeVertex(vIdx[1]);
+	LatteReg_t posB = LatteSoftware_getPositionExport();
+	LatteSoftware_executeVertex(vIdx[2]);
+	LatteReg_t posC = LatteSoftware_getPositionExport();
+
+	// find longest edge to determine corner vertex
+	glm::vec2 posA2D = glm::vec2(posA.f[0], posA.f[1]) / posA.f[3];
+	glm::vec2 posB2D = glm::vec2(posB.f[0], posB.f[1]) / posB.f[3];
+	glm::vec2 posC2D = glm::vec2(posC.f[0], posC.f[1]) / posC.f[3];
+	auto edgeSquareLength = [](const glm::vec2& a, const glm::vec2& b) {
+		float dx = (b.x - a.x);
+		float dy = (b.y - a.y);
+		return dx*dx+dy*dy;
+	};
+	float edgeLenAB = edgeSquareLength(posA2D, posB2D);
+	float edgeLenAC = edgeSquareLength(posA2D, posC2D);
+	float edgeLenBC = edgeSquareLength(posB2D, posC2D);
+	sint32 vIdxCorner = (edgeLenAB > edgeLenAC) ? ((edgeLenAB > edgeLenBC) ? 2 : 0) : ((edgeLenAC > edgeLenBC) ? 1 : 0);
+	uint32 idxA = vIdxCorner == 0 ? 1 : 0;
+	uint32 idxB = vIdxCorner; // always the corner
+	uint32 idxC = vIdxCorner == 2 ? 1 : 2;
+	uint32 idxD = 3;
+	MEMPTR<char> scratchMemAllocPtr(mmuRange_SHARED_AREA.getEnd());
+	for (auto& bufferGroup : fetchShader->bufferGroups)
+	{
+		uint32* bufferRegisters = registers + mmSQ_VTX_ATTRIBUTE_BLOCK_START + bufferGroup.attributeBufferIndex * 7;
+		uint32 bufferStride = bufferGroup.getCurrentBufferStride(registers);
+		char* bufferPtr = MEMPTR<char>(bufferRegisters[0]).GetPtr();
+		if (!bufferPtr || bufferStride > 0x80 || (bufferStride&3) != 0)
+			return false; // outside scratch memory or unsupported stride
+		if (bufferGroup.totalAttribRangeSize > bufferStride)
+			return false;
+		scratchMemAllocPtr = scratchMemAllocPtr.GetPtr() - 0x1000;
+		float32be* bufferOut = reinterpret_cast<float32be*>(scratchMemAllocPtr.GetPtr());
+		float32be* attrOutA = bufferOut + (bufferStride / sizeof(float32be)) * vIdx[0];
+		float32be* attrOutB = bufferOut + (bufferStride / sizeof(float32be)) * vIdx[1];
+		float32be* attrOutC = bufferOut + (bufferStride / sizeof(float32be)) * vIdx[2];
+		float32be* attrOutD = bufferOut + (bufferStride / sizeof(float32be)) * vIdx[3];
+		// unpack each attribute
+		// for simplicity we assume that all attributes are float types
+		float32be* attrInA = reinterpret_cast<float32be*>(bufferPtr + bufferStride * vIdx[0]);
+		float32be* attrInB = reinterpret_cast<float32be*>(bufferPtr + bufferStride * vIdx[1]);
+		float32be* attrInC = reinterpret_cast<float32be*>(bufferPtr + bufferStride * vIdx[2]);
+		memcpy(attrOutA, attrInA, bufferStride);
+		memcpy(attrOutB, attrInB, bufferStride);
+		memcpy(attrOutC, attrInC, bufferStride);
+		// calculate the 4th vertex (also simplified)
+		for (uint32 i=0; i<bufferStride/sizeof(float32be); i++)
+			attrOutD[i] = attrOutB[i] + (attrInA[i] - attrOutB[i]) + (attrInC[i] - attrOutB[i]);
+		// update attribute buffer pointer and invalidate cache
+		bufferRegisters[0] = scratchMemAllocPtr.GetMPTR();
+		LatteBufferCache_invalidate(scratchMemAllocPtr.GetMPTR(), 0x1000);
+	}
+	// generate indices (rect -> 2 triangles)
+	scratchMemAllocPtr = scratchMemAllocPtr.GetPtr() - 0x1000;
+	uint16be* indicesOut = reinterpret_cast<uint16be*>(scratchMemAllocPtr.GetPtr());
+	indicesOut[0] = vIdx[idxA];
+	indicesOut[1] = vIdx[idxB];
+	indicesOut[2] = vIdx[idxC];
+	indicesOut[3] = vIdx[idxA];
+	indicesOut[4] = vIdx[idxC];
+	indicesOut[5] = vIdx[idxD];
+	count = 6;
+	indexDataMPTR = scratchMemAllocPtr.GetMPTR();
+	indexType = LatteIndexType::U16_BE;
+	LatteIndices_invalidate(scratchMemAllocPtr.GetPtr(), 6 * sizeof(uint16be));
+	return true;
+}
+
 void VulkanRenderer::draw_beginSequence()
 {
 	m_state.drawSequenceSkip = false;
@@ -1323,11 +1440,11 @@ void VulkanRenderer::draw_beginSequence()
 
 	// update shader state
 	LatteSHRC_UpdateActiveShaders();
+
 	if (LatteGPUState.activeShaderHasError)
 	{
 		cemuLog_logDebugOnce(LogType::Force, "Skipping drawcalls due to shader error");
 		m_state.drawSequenceSkip = true;
-		cemu_assert_debug(false);
 		return;
 	}
 
@@ -1373,29 +1490,39 @@ void VulkanRenderer::draw_beginSequence()
 		m_state.drawSequenceSkip = true;
 }
 
-void VulkanRenderer::draw_execute_first(uint32 baseVertex, uint32 baseInstance, uint32 instanceCount, uint32 count, MPTR indexDataMPTR, Latte::LATTE_VGT_DMA_INDEX_TYPE::E_INDEX_TYPE indexType, const LatteDrawcallContext& drawcallContext)
+// draw is skipped if true is returned. count, indexDataMPTR and indexType may be modified
+bool VulkanRenderer::draw_execute_precheck(uint32 instanceCount, uint32& count, MPTR& indexDataMPTR, Latte::LATTE_VGT_DMA_INDEX_TYPE::E_INDEX_TYPE& indexType)
 {
-	if (m_state.drawSequenceSkip)
-	{
-		return;
-	}
-
-	// fast clear color as depth
-	if (LatteGPUState.contextNew.GetSpecialStateValues()[8] != 0)
+	if (LatteGPUState.contextNew.GetSpecialStateValues()[8] != 0) [[unlikely]]
 	{
 		LatteDraw_handleSpecialState8_clearAsDepth();
-		return;
+		return true;
 	}
-	else if (LatteGPUState.contextNew.GetSpecialStateValues()[5] != 0)
+	else if (LatteGPUState.contextNew.GetSpecialStateValues()[5] != 0) [[unlikely]]
 	{
 		draw_handleSpecialState5();
-		return;
+		return true;
 	}
-
+	if (LatteGPUState.contextNew.VGT_PRIMITIVE_TYPE.get_PRIMITIVE_MODE() == LattePrimitiveMode::RECTS && !m_featureControl.geometryShader && !m_featureControl.deviceExtensions.nv_fill_rectangle) [[unlikely]]
+	{
+		if (instanceCount != 1 || !draw_handleRECTFallback(count, indexDataMPTR, indexType))
+		{
+			cemuLog_logDebugOnce(LogType::Force, "Skipping unsupported Vulkan RECTS fallback draw");
+			return true;
+		}
+		if (count < 3)
+			return true;
+	}
 	// prepare streamout
 	m_streamoutState.verticesPerInstance = count;
 	LatteStreamout_PrepareDrawcall(count, instanceCount);
+	return m_state.drawSequenceSkip;
+}
 
+void VulkanRenderer::draw_execute_first(uint32 baseVertex, uint32 baseInstance, uint32 instanceCount, uint32 count, MPTR indexDataMPTR, Latte::LATTE_VGT_DMA_INDEX_TYPE::E_INDEX_TYPE indexType, const LatteDrawcallContext& drawcallContext)
+{
+	if (draw_execute_precheck(instanceCount, count, indexDataMPTR, indexType))
+		return;
 	// update uniform vars
 	LatteDecompilerShader* vertexShader = LatteSHRC_GetActiveVertexShader();
 	LatteDecompilerShader* pixelShader = LatteSHRC_GetActivePixelShader();
@@ -1543,26 +1670,8 @@ void VulkanRenderer::draw_execute_first(uint32 baseVertex, uint32 baseInstance, 
 
 void VulkanRenderer::draw_execute_continued(uint32 baseVertex, uint32 baseInstance, uint32 instanceCount, uint32 count, MPTR indexDataMPTR, Latte::LATTE_VGT_DMA_INDEX_TYPE::E_INDEX_TYPE indexType, const LatteDrawcallContext& drawcallContext)
 {
-	if (m_state.drawSequenceSkip)
-	{
+	if (draw_execute_precheck(instanceCount, count, indexDataMPTR, indexType))
 		return;
-	}
-
-	// fast clear color as depth
-	if (LatteGPUState.contextNew.GetSpecialStateValues()[8] != 0)
-	{
-		LatteDraw_handleSpecialState8_clearAsDepth();
-		return;
-	}
-	else if (LatteGPUState.contextNew.GetSpecialStateValues()[5] != 0)
-	{
-		draw_handleSpecialState5();
-		return;
-	}
-
-	// prepare streamout
-	m_streamoutState.verticesPerInstance = count;
-	LatteStreamout_PrepareDrawcall(count, instanceCount);
 
 	// update uniform vars
 	LatteDecompilerShader* vertexShader = LatteSHRC_GetActiveVertexShader();
