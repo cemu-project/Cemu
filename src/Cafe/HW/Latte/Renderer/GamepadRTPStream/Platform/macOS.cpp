@@ -8,7 +8,11 @@
 #include <CoreVideo/CVPixelBuffer.h>
 #include <VideoToolbox/VideoToolbox.h>
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <mutex>
+#include <unordered_map>
 
 // ffmpeg too big so we're using VideoToolbox for HW encoding on macOS
 
@@ -28,18 +32,31 @@ namespace
 
 		~MetalVideoToolboxStream()
 		{
-			if (m_session)
+			m_stopping = true;
 			{
-				VTCompressionSessionCompleteFrames(m_session, kCMTimeInvalid);
-				VTCompressionSessionInvalidate(m_session);
-				CFRelease(m_session);
+				std::scoped_lock lock(m_encodeMutex);
+				if (m_session)
+				{
+					VTCompressionSessionCompleteFrames(m_session, kCMTimeInvalid);
+					VTCompressionSessionInvalidate(m_session);
+					CFRelease(m_session);
+					m_session = nullptr;
+				}
 			}
+
+			std::unique_lock lock(m_shutdownMutex);
+			const bool callbacksFinished = m_shutdownCondition.wait_for(lock,
+				std::chrono::seconds(5),
+				[this]() { return m_activeEncodeCallbacks.load() == 0; });
+			if (!callbacksFinished)
+				cemuLog_log(LogType::Force,
+					"RTP: timed out waiting for VideoToolbox encode callbacks");
 		}
 
 		// Submit the frame to encode, called from screenshot function in the rendering loop
 		void Submit(std::vector<uint8>&& rgbData, int32_t sourceWidth, int32_t sourceHeight)
 		{
-			if (!m_session || rgbData.empty() || sourceWidth <= 0 || sourceHeight <= 0)
+			if (m_stopping || rgbData.empty() || sourceWidth <= 0 || sourceHeight <= 0)
 				return;
 
 			// create pixel buffer to hold the frame data
@@ -101,7 +118,16 @@ namespace
 			OSStatus result;
 			{
 				std::scoped_lock lock(m_encodeMutex);
+				if (m_stopping || !m_session)
+				{
+					CVPixelBufferRelease(pixelBuffer);
+					CVPixelBufferRelease(pixelBuffer);
+					if (frameProperties)
+						CFRelease(frameProperties);
+					return;
+				}
 				// now let's encode the frame
+				RegisterEncodeCallback(pixelBuffer);
 				result = VTCompressionSessionEncodeFrame(
 					m_session, pixelBuffer, timestamp, kCMTimeInvalid,
 					frameProperties, pixelBuffer, nullptr);
@@ -112,8 +138,14 @@ namespace
 
 			if (result != noErr)
 			{
-				CVPixelBufferRelease(pixelBuffer);
-				CVPixelBufferRelease(pixelBuffer);
+				const bool callbackAlreadyClaimed = CancelEncodeCallback(pixelBuffer);
+				if (callbackAlreadyClaimed)
+					CVPixelBufferRelease(pixelBuffer);
+				else
+				{
+					CVPixelBufferRelease(pixelBuffer);
+					CVPixelBufferRelease(pixelBuffer);
+				}
 			}
 			else
 			{
@@ -216,18 +248,53 @@ namespace
 			if (sourceFrameRefCon)
 				CVPixelBufferRelease(static_cast<CVPixelBufferRef>(sourceFrameRefCon));
 
-			if (status != noErr || !sampleBuffer)
+			if (status != noErr || !sampleBuffer || stream->m_stopping)
 			{
-				if (!stream->m_encodeErrorLogged)
+				if (status != noErr && !stream->m_encodeErrorLogged)
 				{
 					stream->m_encodeErrorLogged = true;
 					cemuLog_log(LogType::Force, "RTP: VideoToolbox encode failed: {}", status);
 				}
+				stream->ClaimEncodeCallback(sourceFrameRefCon);
 				return;
 			}
 
 			// send encoded buffer to the RTP stream
 			stream->SendSampleBuffer(sampleBuffer);
+			stream->ClaimEncodeCallback(sourceFrameRefCon);
+		}
+
+		void RegisterEncodeCallback(CVPixelBufferRef pixelBuffer)
+		{
+			{
+				std::scoped_lock lock(m_shutdownMutex);
+				m_pendingEncodeCallbacks.emplace(pixelBuffer, true);
+				++m_activeEncodeCallbacks;
+			}
+		}
+
+		bool CancelEncodeCallback(CVPixelBufferRef pixelBuffer)
+		{
+			bool callbackAlreadyClaimed = false;
+			{
+				std::scoped_lock lock(m_shutdownMutex);
+				if (m_pendingEncodeCallbacks.erase(pixelBuffer) > 0)
+					--m_activeEncodeCallbacks;
+				else
+					callbackAlreadyClaimed = true;
+			}
+			m_shutdownCondition.notify_all();
+			return callbackAlreadyClaimed;
+		}
+
+		void ClaimEncodeCallback(void* sourceFrameRefCon)
+		{
+			{
+				std::scoped_lock lock(m_shutdownMutex);
+				if (m_pendingEncodeCallbacks.erase(sourceFrameRefCon) > 0)
+					--m_activeEncodeCallbacks;
+			}
+			m_shutdownCondition.notify_all();
 		}
 
 		void SendSampleBuffer(CMSampleBufferRef sampleBuffer)
@@ -312,6 +379,11 @@ namespace
 		int32_t m_bitrateKbps;
 		uint64_t m_encodedFrameIndex{};
 		std::mutex m_encodeMutex;
+		std::mutex m_shutdownMutex;
+		std::condition_variable m_shutdownCondition;
+		std::atomic<uint32_t> m_activeEncodeCallbacks{};
+		std::unordered_map<void*, bool> m_pendingEncodeCallbacks;
+		std::atomic<bool> m_stopping{};
 		VTCompressionSessionRef m_session{};
 		bool m_encodeErrorLogged{};
 	};
