@@ -1,4 +1,5 @@
 #include "Cafe/HW/Latte/Renderer/GamepadRTPStream/Platform.h"
+#include "Cafe/HW/Latte/Renderer/GamepadRTPStream/GamepadRTPStream.h"
 #include "util/helpers/helpers.h"
 #include "util/highresolutiontimer/HighResolutionTimer.h"
 
@@ -7,42 +8,20 @@
 #include <CoreVideo/CVPixelBuffer.h>
 #include <VideoToolbox/VideoToolbox.h>
 
-#include <array>
 #include <mutex>
-#include <random>
 
 // ffmpeg too big so we're using VideoToolbox for HW encoding on macOS
 
 namespace
 {
-	constexpr int32_t kRtpPayloadSize = 1200;
-	constexpr uint8_t kRtpPayloadType = 96;
-
-	void WriteU16BigEndian(uint8_t* destination, uint16_t value)
-	{
-		destination[0] = static_cast<uint8_t>(value >> 8);
-		destination[1] = static_cast<uint8_t>(value);
-	}
-
-	void WriteU32BigEndian(uint8_t* destination, uint32_t value)
-	{
-		destination[0] = static_cast<uint8_t>(value >> 24);
-		destination[1] = static_cast<uint8_t>(value >> 16);
-		destination[2] = static_cast<uint8_t>(value >> 8);
-		destination[3] = static_cast<uint8_t>(value);
-	}
-
 	class MetalVideoToolboxStream
 	{
 	  public:
 		MetalVideoToolboxStream()
-			: m_address(ResolveAddress()),
-			  m_port(static_cast<uint16_t>(GetConfig().rtp_port)),
-			  m_width(GetConfig().rtp_width),
+			: m_width(GetConfig().rtp_width),
 			  m_height(GetConfig().rtp_height),
 			  m_fps(std::max<sint32>(GetConfig().rtp_fps, 1)),
-			  m_bitrateKbps(std::max<sint32>(GetConfig().rtp_bitrate_kbps, 100)),
-			  m_ssrc(CreateSsrc())
+			  m_bitrateKbps(std::max<sint32>(GetConfig().rtp_bitrate_kbps, 100))
 		{
 			InitializeSession();
 		}
@@ -143,22 +122,6 @@ namespace
 		}
 
 	  private:
-		static uint32_t CreateSsrc()
-		{
-			std::random_device randomDevice;
-			return randomDevice();
-		}
-
-		static SocketIPv4 ResolveAddress()
-		{
-			const auto address = UDPSocket::Resolve(GetConfig().rtp_address.GetValue());
-			if (address)
-				return *address;
-			cemuLog_log(LogType::Force, "RTP: unable to resolve destination {}",
-						GetConfig().rtp_address.GetValue());
-			return 0;
-		}
-
 		static CFNumberRef CreateNumber(int32_t value)
 		{
 			return CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type, &value);
@@ -233,7 +196,8 @@ namespace
 			// now we log
 			cemuLog_log(LogType::Force,
 						"RTP: streaming gamepad screen at {}x{}, {} fps to {}:{} using VideoToolbox",
-						m_width, m_height, m_fps, GetConfig().rtp_address.GetValue(), m_port);
+						m_width, m_height, m_fps, GetConfig().rtp_address.GetValue(),
+						static_cast<uint16_t>(GetConfig().rtp_port));
 			return true;
 		}
 
@@ -308,7 +272,7 @@ namespace
 
 					// send the parameter set as a NAL unit
 					if (parameterSet && parameterSetSize)
-						SendNAL(parameterSet, parameterSetSize, timestampUs, false);
+						GamepadRTPStream::SendNAL(parameterSet, parameterSetSize, timestampUs, false);
 				}
 			}
 
@@ -336,80 +300,17 @@ namespace
 				const bool marker = blockBufferOffset + nalSize == blockBufferLength;
 
 				// send the NAL unit as an RTP packet
-				SendNAL(bytes + 4, nalSize, timestampUs, marker);
+				GamepadRTPStream::SendNAL(bytes + 4, nalSize, timestampUs, marker);
 
 				blockBufferOffset += nalSize;
 			}
 		}
 
-		void SendNAL(const uint8_t* nal, size_t size, uint64_t timestampUs, bool marker)
-		{
-			// convert the timestamp from microseconds to the 90 kHz RTP clock rate
-			const uint32_t timestamp = static_cast<uint32_t>(timestampUs * 90000 / 1000000);
-
-			std::scoped_lock lock(m_sendMutex);
-
-			if (size <= kRtpPayloadSize)
-			{
-				// send the NAL unit as a single RTP packet if it fits within the payload size
-				std::array<uint8_t, 12 + kRtpPayloadSize> packet{};
-				WriteHeader(packet.data(), timestamp, marker);
-				std::memcpy(packet.data() + 12, nal, size);
-
-				m_socket.SendTo(m_address, m_port, packet.data(), 12 + size);
-
-				return;
-			}
-
-			// fragment NAL into multiple RTP packets if it exceeds the payload size
-			const uint8_t fuIndicator = (nal[0] & 0xE0) | 28;
-			const uint8_t nalType = nal[0] & 0x1F;
-			const uint8_t* fragment = nal + 1;
-
-			size_t remaining = size - 1;
-			bool first = true;
-
-			while (remaining)
-			{
-				const size_t fragmentSize = std::min<size_t>(remaining, kRtpPayloadSize - 2);
-				const bool last = fragmentSize == remaining;
-
-				std::array<uint8_t, 12 + kRtpPayloadSize> packet{};
-				WriteHeader(packet.data(), timestamp, marker && last);
-
-				packet[12] = fuIndicator;
-				packet[13] = nalType | (first ? 0x80 : 0) | (last ? 0x40 : 0);
-
-				std::memcpy(packet.data() + 14, fragment, fragmentSize);
-
-				m_socket.SendTo(m_address, m_port, packet.data(), 14 + fragmentSize);
-
-				fragment += fragmentSize;
-				remaining -= fragmentSize;
-				first = false;
-			}
-		}
-
-		void WriteHeader(uint8_t* header, uint32_t timestamp, bool marker)
-		{
-			header[0] = 0x80;
-			header[1] = kRtpPayloadType | (marker ? 0x80 : 0);
-			WriteU16BigEndian(header + 2, m_sequence++);
-			WriteU32BigEndian(header + 4, timestamp);
-			WriteU32BigEndian(header + 8, m_ssrc);
-		}
-
-		UDPSocket m_socket;
-		SocketIPv4 m_address;
-		uint16_t m_port;
 		int32_t m_width;
 		int32_t m_height;
 		int32_t m_fps;
 		int32_t m_bitrateKbps;
-		uint32_t m_ssrc;
-		uint16_t m_sequence{};
 		uint64_t m_encodedFrameIndex{};
-		std::mutex m_sendMutex;
 		std::mutex m_encodeMutex;
 		VTCompressionSessionRef m_session{};
 		bool m_encodeErrorLogged{};
