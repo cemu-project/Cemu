@@ -126,6 +126,10 @@ if (ENABLE_METAL AND NOT APPLE)
     message(FATAL_ERROR "Metal backend is only supported on Apple platforms")
 endif()
 
+if (ENABLE_GAMEPAD_RTP AND NOT APPLE AND NOT ENABLE_METAL)
+    message(FATAL_ERROR "Gamepad RTP streaming is only supported on Apple platforms with Metal backend")
+endif()
+
 # input backends
 if (WIN32)
 	option(ENABLE_XINPUT "Enables the usage of XInput" ON)
