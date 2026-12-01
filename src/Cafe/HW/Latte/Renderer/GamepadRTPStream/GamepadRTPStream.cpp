@@ -149,13 +149,6 @@ void Shutdown()
 	}
 }
 
-void SubmitFrame(std::vector<uint8>&& rgbData, int32_t width, int32_t height)
-{
-	if (!GetConfig().host_gamepad_screen_rtp || rgbData.empty() || width <= 0 || height <= 0)
-		return;
-	Platform::SubmitFrame(std::move(rgbData), width, height);
-}
-
 void SendNAL(const uint8_t* nal, size_t size, uint64_t timestampUs, bool marker)
 {
 	{
@@ -166,8 +159,10 @@ void SendNAL(const uint8_t* nal, size_t size, uint64_t timestampUs, bool marker)
 	}
 }
 
+#ifdef ENABLE_METAL
 void SubmitMetalFrame(MetalRenderer* renderer, MTL::Texture* texture)
 {
 	Platform::SubmitMetalFrame(renderer, texture);
 }
+#endif
 }

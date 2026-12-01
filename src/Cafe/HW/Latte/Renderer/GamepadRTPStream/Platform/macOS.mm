@@ -12,7 +12,6 @@
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
-#include <unordered_map>
 
 namespace
 {
@@ -345,8 +344,6 @@ private:
 				return;
 			}
 			{
-				std::scoped_lock shutdownLock(m_shutdownMutex);
-				m_pendingEncodeCallbacks.emplace(pixelBuffer, true);
 				++m_activeEncodeCallbacks;
 			}
 
@@ -360,7 +357,7 @@ private:
 
 		if (result != noErr)
 		{
-			CancelEncodeCallback(pixelBuffer);
+			ClaimEncodeCallback();
 			CVPixelBufferRelease(pixelBuffer);
 		}
 	}
@@ -376,31 +373,21 @@ private:
 
 		if (status != noErr || !sampleBuffer)
 		{
-			stream->ClaimEncodeCallback(sourceFrameRefCon);
+			stream->ClaimEncodeCallback();
 			return;
 		}
 
 		if (!stream->m_stopping)
 			stream->SendSampleBuffer(sampleBuffer);
 
-		stream->ClaimEncodeCallback(sourceFrameRefCon);
+		stream->ClaimEncodeCallback();
 	}
 
-	void ClaimEncodeCallback(void* sourceFrameRefCon)
+	void ClaimEncodeCallback()
 	{
 		std::scoped_lock lock(m_shutdownMutex);
-		if (m_pendingEncodeCallbacks.erase(sourceFrameRefCon) > 0)
+		if (m_activeEncodeCallbacks.load() > 0)
 			--m_activeEncodeCallbacks;
-
-		m_shutdownCondition.notify_all();
-	}
-
-	void CancelEncodeCallback(CVPixelBufferRef pixelBuffer)
-	{
-		std::scoped_lock lock(m_shutdownMutex);
-		if (m_pendingEncodeCallbacks.erase(pixelBuffer) > 0)
-			--m_activeEncodeCallbacks;
-
 		m_shutdownCondition.notify_all();
 	}
 
@@ -502,7 +489,6 @@ private:
 	std::condition_variable m_shutdownCondition;
 	std::atomic<uint32_t> m_activeCaptureCallbacks{};
 	std::atomic<uint32_t> m_activeEncodeCallbacks{};
-	std::unordered_map<void*, bool> m_pendingEncodeCallbacks;
 	std::atomic<bool> m_stopping{};
 	std::atomic<bool> m_pendingCapture{};
 	
@@ -523,10 +509,6 @@ void Shutdown()
 {
 	std::scoped_lock lock(s_workerMutex);
 	s_worker.reset();
-}
-
-void SubmitFrame(std::vector<uint8>&&, int32_t, int32_t)
-{
 }
 
 void SubmitMetalFrame(MetalRenderer* renderer, MTL::Texture* texture)
