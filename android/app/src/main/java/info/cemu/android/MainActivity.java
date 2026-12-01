@@ -2,7 +2,6 @@ package info.cemu.android;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -16,16 +15,19 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Android frontend scaffold with a Vulkan surface/device capability probe. */
 public final class MainActivity extends Activity {
     private static final int REQUEST_OPEN_GAME = 1001;
-    private static final String KEY_GAME_URI = "selected_game_uri";
 
     private TextView selectedFile;
     private TextView status;
-    private boolean nativeLibraryAvailable;
+    private volatile SurfaceView surfaceView;
+    private volatile boolean nativeLibraryAvailable;
+    private volatile boolean frameRequested;
 
-    private static native String nativeValidateVulkanSurface(Surface surface);
+    private static native boolean nativeAttachSurface(Surface surface);
+    private static native void nativeDetachSurface();
+    private static native void nativeRenderFrame();
+    private static native void nativeDestroy();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,63 +51,73 @@ public final class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         root.addView(title, matchWrap());
 
-        TextView explanation = new TextView(this);
-        explanation.setText("Android ARM64 development build");
-        explanation.setTextSize(16);
-        explanation.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams explanationParams = matchWrap();
-        explanationParams.topMargin = dp(12);
-        root.addView(explanation, explanationParams);
-
         Button chooseGame = new Button(this);
         chooseGame.setText("Choose game file");
         chooseGame.setOnClickListener(view -> openGamePicker());
         LinearLayout.LayoutParams buttonParams = matchWrap();
-        buttonParams.topMargin = dp(20);
+        buttonParams.topMargin = dp(16);
         root.addView(chooseGame, buttonParams);
 
         selectedFile = new TextView(this);
         selectedFile.setTextSize(14);
         selectedFile.setTextIsSelectable(true);
-        LinearLayout.LayoutParams fileParams = matchWrap();
-        fileParams.topMargin = dp(12);
-        root.addView(selectedFile, fileParams);
+        root.addView(selectedFile, matchWrap());
 
-        SurfaceView surfaceView = new SurfaceView(this);
+        surfaceView = new SurfaceView(this);
         surfaceView.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(SurfaceHolder holder) {
-                if (nativeLibraryAvailable) {
-                    status.setText(nativeValidateVulkanSurface(holder.getSurface()));
+                if (!nativeLibraryAvailable) {
+                    status.setText("Native library unavailable.");
+                    return;
+                }
+                if (nativeAttachSurface(holder.getSurface())) {
+                    status.setText("Vulkan 1.1 surface and swapchain initialized. Emulator core is not integrated yet.");
+                    frameRequested = true;
+                    surfaceView.post(new FrameRunnable());
                 } else {
-                    status.setText("Native Vulkan probe is unavailable. Rebuild the app with the Android NDK installed.");
+                    status.setText("Vulkan initialization failed. Verify a Vulkan 1.1 swapchain-capable device.");
                 }
             }
 
             @Override
             public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-                // The probe validates this surface only; no renderer or swapchain is created yet.
+                if (nativeLibraryAvailable)
+                    nativeAttachSurface(holder.getSurface());
             }
 
             @Override
             public void surfaceDestroyed(SurfaceHolder holder) {
-                status.setText("Vulkan surface released. The emulator renderer is not integrated yet.");
+                frameRequested = false;
+                if (nativeLibraryAvailable)
+                    nativeDetachSurface();
             }
         });
         LinearLayout.LayoutParams surfaceParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(220));
-        surfaceParams.topMargin = dp(16);
+        surfaceParams.topMargin = dp(12);
         root.addView(surfaceView, surfaceParams);
 
         status = new TextView(this);
         status.setTextSize(14);
-        status.setText("Waiting for Android surface. This build checks Vulkan compatibility only; it cannot run games yet.");
+        status.setText("Waiting for Android Vulkan surface.");
         LinearLayout.LayoutParams statusParams = matchWrap();
         statusParams.topMargin = dp(12);
         root.addView(status, statusParams);
 
         setContentView(root);
-        restoreSelection();
+        selectedFile.setText("No game file selected.");
+    }
+
+    private final class FrameRunnable implements Runnable {
+        @Override
+        public void run() {
+            if (!frameRequested)
+                return;
+            nativeRenderFrame();
+            if (surfaceView != null)
+                surfaceView.postOnAnimation(this);
+        }
     }
 
     private void openGamePicker() {
@@ -118,45 +130,14 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_OPEN_GAME || resultCode != RESULT_OK || data == null || data.getData() == null) {
+        if (requestCode != REQUEST_OPEN_GAME || resultCode != RESULT_OK || data == null || data.getData() == null)
             return;
-        }
-
         Uri uri = data.getData();
-        int readGrant = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
         try {
-            if ((readGrant & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
-                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            }
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (SecurityException | IllegalArgumentException ignored) {
-            // Some document providers grant access only for the current session.
+            // Providers may grant temporary access only.
         }
-
-        getPreferences(MODE_PRIVATE).edit().putString(KEY_GAME_URI, uri.toString()).apply();
-        displaySelection(uri);
-    }
-
-    private void restoreSelection() {
-        SharedPreferences preferences = getPreferences(MODE_PRIVATE);
-        String saved = preferences.getString(KEY_GAME_URI, null);
-        if (saved == null) {
-            selectedFile.setText("No game file selected.");
-            return;
-        }
-
-        Uri uri = Uri.parse(saved);
-        try (android.content.res.AssetFileDescriptor descriptor = getContentResolver().openAssetFileDescriptor(uri, "r")) {
-            if (descriptor == null) {
-                throw new IllegalStateException("Document provider returned no file descriptor");
-            }
-            displaySelection(uri);
-        } catch (Exception exception) {
-            preferences.edit().remove(KEY_GAME_URI).apply();
-            selectedFile.setText("Previously selected file is no longer accessible. Choose it again.");
-        }
-    }
-
-    private void displaySelection(Uri uri) {
         selectedFile.setText("Selected file: " + queryDisplayName(uri));
     }
 
@@ -166,15 +147,22 @@ public final class MainActivity extends Activity {
                 int column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
                 if (column >= 0) {
                     String name = cursor.getString(column);
-                    if (name != null && !name.isEmpty()) {
+                    if (name != null && !name.isEmpty())
                         return name;
-                    }
                 }
             }
         } catch (RuntimeException ignored) {
-            // Fall back to the provider URI when metadata is unavailable.
+            // Use the URI path as a fallback.
         }
         return uri.getLastPathSegment() == null ? uri.toString() : uri.getLastPathSegment();
+    }
+
+    @Override
+    protected void onDestroy() {
+        frameRequested = false;
+        if (nativeLibraryAvailable)
+            nativeDestroy();
+        super.onDestroy();
     }
 
     private LinearLayout.LayoutParams matchWrap() {
