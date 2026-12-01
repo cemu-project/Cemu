@@ -8,23 +8,34 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.Gravity;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** First Android frontend milestone: safe game-file selection using the Storage Access Framework. */
+/** Android frontend scaffold with a Vulkan surface/device capability probe. */
 public final class MainActivity extends Activity {
     private static final int REQUEST_OPEN_GAME = 1001;
-    private static final String PREFS = "cemu_android";
     private static final String KEY_GAME_URI = "selected_game_uri";
 
     private TextView selectedFile;
     private TextView status;
+    private boolean nativeLibraryAvailable;
+
+    private static native String nativeValidateVulkanSurface(Surface surface);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try {
+            System.loadLibrary("cemu_android");
+            nativeLibraryAvailable = true;
+        } catch (UnsatisfiedLinkError error) {
+            nativeLibraryAvailable = false;
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -39,7 +50,7 @@ public final class MainActivity extends Activity {
         root.addView(title, matchWrap());
 
         TextView explanation = new TextView(this);
-        explanation.setText("Android frontend development build");
+        explanation.setText("Android ARM64 development build");
         explanation.setTextSize(16);
         explanation.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams explanationParams = matchWrap();
@@ -50,21 +61,47 @@ public final class MainActivity extends Activity {
         chooseGame.setText("Choose game file");
         chooseGame.setOnClickListener(view -> openGamePicker());
         LinearLayout.LayoutParams buttonParams = matchWrap();
-        buttonParams.topMargin = dp(24);
+        buttonParams.topMargin = dp(20);
         root.addView(chooseGame, buttonParams);
 
         selectedFile = new TextView(this);
         selectedFile.setTextSize(14);
         selectedFile.setTextIsSelectable(true);
         LinearLayout.LayoutParams fileParams = matchWrap();
-        fileParams.topMargin = dp(16);
+        fileParams.topMargin = dp(12);
         root.addView(selectedFile, fileParams);
+
+        SurfaceView surfaceView = new SurfaceView(this);
+        surfaceView.getHolder().addCallback(new SurfaceHolder.Callback() {
+            @Override
+            public void surfaceCreated(SurfaceHolder holder) {
+                if (nativeLibraryAvailable) {
+                    status.setText(nativeValidateVulkanSurface(holder.getSurface()));
+                } else {
+                    status.setText("Native Vulkan probe is unavailable. Rebuild the app with the Android NDK installed.");
+                }
+            }
+
+            @Override
+            public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                // The probe validates this surface only; no renderer or swapchain is created yet.
+            }
+
+            @Override
+            public void surfaceDestroyed(SurfaceHolder holder) {
+                status.setText("Vulkan surface released. The emulator renderer is not integrated yet.");
+            }
+        });
+        LinearLayout.LayoutParams surfaceParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(220));
+        surfaceParams.topMargin = dp(16);
+        root.addView(surfaceView, surfaceParams);
 
         status = new TextView(this);
         status.setTextSize(14);
-        status.setText("The emulator engine is not integrated yet. Selecting a file does not launch or modify it.");
+        status.setText("Waiting for Android surface. This build checks Vulkan compatibility only; it cannot run games yet.");
         LinearLayout.LayoutParams statusParams = matchWrap();
-        statusParams.topMargin = dp(24);
+        statusParams.topMargin = dp(12);
         root.addView(status, statusParams);
 
         setContentView(root);
@@ -86,11 +123,13 @@ public final class MainActivity extends Activity {
         }
 
         Uri uri = data.getData();
-        int grantFlags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        int readGrant = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
         try {
-            getContentResolver().takePersistableUriPermission(uri, grantFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if ((readGrant & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
         } catch (SecurityException | IllegalArgumentException ignored) {
-            // Some document providers return temporary grants only; retain the URI for this session.
+            // Some document providers grant access only for the current session.
         }
 
         getPreferences(MODE_PRIVATE).edit().putString(KEY_GAME_URI, uri.toString()).apply();
@@ -106,8 +145,10 @@ public final class MainActivity extends Activity {
         }
 
         Uri uri = Uri.parse(saved);
-        try {
-            getContentResolver().openAssetFileDescriptor(uri, "r").close();
+        try (android.content.res.AssetFileDescriptor descriptor = getContentResolver().openAssetFileDescriptor(uri, "r")) {
+            if (descriptor == null) {
+                throw new IllegalStateException("Document provider returned no file descriptor");
+            }
             displaySelection(uri);
         } catch (Exception exception) {
             preferences.edit().remove(KEY_GAME_URI).apply();
@@ -117,7 +158,6 @@ public final class MainActivity extends Activity {
 
     private void displaySelection(Uri uri) {
         selectedFile.setText("Selected file: " + queryDisplayName(uri));
-        status.setText("File access granted. The emulator engine is not integrated yet; no emulation has started.");
     }
 
     private String queryDisplayName(Uri uri) {

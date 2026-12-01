@@ -1,16 +1,16 @@
 # Cemu Android (development scaffold)
 
-This directory is an isolated Android application module. It does not change the existing Windows, Linux, or macOS build configuration.
+This isolated Android module leaves the existing Windows, Linux, and macOS build configuration unchanged.
 
 ## Current milestone
 
-The app provides a minimal native Android screen and uses Android's Storage Access Framework to select a document without requesting broad storage access. It remembers the selected URI when the document provider grants persistent access.
+The app has a native Android screen, a Storage Access Framework file picker, and an ARM64 NDK library that checks whether the active Android surface can be presented by a Vulkan 1.1-capable GPU. The Vulkan probe creates and releases a Vulkan instance and Android surface, then checks physical-device API level, graphics/present queue support, swapchain support, and surface formats/present modes.
 
-**This is not yet an Android port of the emulator:** the Cemu emulation core, graphics surface/render loop, lifecycle coordination, controller/touch mapping, and audio backend are not integrated. Selecting a file will not start a game. No APK should be presented as a playable Cemu build at this stage.
+**This is not yet a playable emulator port.** The Cemu emulation core is not built for Android or connected to this app. No game rendering, swapchain renderer, lifecycle-aware emulation loop, touch/controller mapping, or Android audio backend is implemented. Selecting a game file does not launch or modify it.
 
 ## Build
 
-Requirements: Android Studio with Android SDK Platform 35, Android Gradle Plugin 8.7.3, Gradle 8.9, and JDK 17.
+Requirements: Android Studio with Android SDK Platform 35, Android NDK, CMake 3.22.1, Android Gradle Plugin 8.7.3, Gradle 8.9, and JDK 17.
 
 From this directory, run:
 
@@ -18,11 +18,11 @@ From this directory, run:
 gradle :app:assembleDebug
 ```
 
-Install the resulting `app/build/outputs/apk/debug/app-debug.apk` on an Android 8.0 (API 26) or newer device or emulator. The first build may require internet access to download Gradle/Android plugin dependencies.
+The debug APK targets ARM64-v8a and Android 8.0 (API 26) or newer. Install it on a Vulkan-capable Android device to run the surface/device probe. The first build may need internet access to download Gradle/Android plugin dependencies.
 
-## Next engineering steps
+## Next steps
 
-1. Establish an Android NDK build for the reusable emulator/core targets without routing through the desktop wxWidgets entry point.
-2. Add Android lifecycle and `ANativeWindow`/Vulkan Android-surface integration, with explicit surface-loss and resume handling.
-3. Port the UI/file workflow, touch and game-controller input, and Android audio output.
+1. Establish an Android NDK build for reusable emulator/core targets without routing through desktop wxWidgets.
+2. Implement renderer and swapchain creation/recreation around Android surface lifecycle and validate rendering on physical devices.
+3. Port game-file loading, touch/controller input, and Android audio output.
 4. Add CI builds and device/emulator tests before claiming a playable release.
