@@ -4,14 +4,13 @@ This branch contains an isolated Android ARM64 frontend. The existing desktop CM
 
 ## Current milestone
 
-- Storage Access Framework game-file selection.
+- Storage Access Framework game-file selection with persisted URI permissions where supported.
 - ARM64-v8a NDK build target.
-- Android native-window lifecycle.
-- Vulkan 1.1 instance, Android surface, physical-device, queue, swapchain, render pass, framebuffer, semaphore, fence, and command-buffer setup.
-- Continuous frame loop that presents a clear background until the emulator core is integrated.
-- Surface loss/recreation and native teardown.
+- Android native-window lifecycle with full Vulkan teardown/recreation for new Android surfaces.
+- Vulkan 1.1 device/graphics-present queue selection, capability-aware swapchain creation, framebuffer setup, frame synchronization, and checked initialization errors.
+- Continuous frame loop that presents a clear background as a native Vulkan lifecycle smoke test.
 
-**Not playable yet.** The Cemu emulation core is not connected, and no game launch, touch/controller input, or Android audio backend exists in this commit.
+**Not playable yet.** The Cemu emulation core, Cemu's GX2 renderer, game-file mounting/loading, Android input, and Android audio are not integrated. The native Vulkan code here is only a surface/swapchain smoke test; it does not render Cemu frames or launch games.
 
 ## Requirements
 

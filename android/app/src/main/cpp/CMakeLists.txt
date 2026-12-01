@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22.1)
 project(cemu_android_native LANGUAGES CXX)
 
 add_library(cemu_android SHARED
-    src/main/cpp/android_lifecycle.cpp
+    src/main/cpp/android_vulkan.cpp
 )
 
 target_compile_features(cemu_android PRIVATE cxx_std_20)
