@@ -399,32 +399,22 @@ void MetalRenderer::SwapBuffers(bool swapTV, bool swapDRC)
 }
 
 void MetalRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool padView) {
+    const bool screenshotRequested = m_screenshot_requested || m_screenshot_state != ScreenshotState::None;
 #if ENABLE_GAMEPAD_RTP
     // this seems like a nice place to grab the frame for the gamepad RTP stream
     // check if we need to capture the frame, and then submit it at the end of the function
-	const bool screenshotRequested = m_screenshot_requested || m_screenshot_state != ScreenshotState::None;
 	const bool rtpRequested = padView && GamepadRTPStream::ShouldCaptureFrame();
-	if (!screenshotRequested && !rtpRequested)
-		return;
-	if (rtpRequested && !screenshotRequested)
-	{
-		auto* texMtl = static_cast<LatteTextureMtl*>(texView->baseTexture);
-		GamepadRTPStream::SubmitMetalFrame(this, texMtl->GetTexture());
-		return;
-	}
+    
 	if (rtpRequested)
 	{
 		auto* texMtl = static_cast<LatteTextureMtl*>(texView->baseTexture);
 		GamepadRTPStream::SubmitMetalFrame(this, texMtl->GetTexture());
 	}
-#else
-	if (!m_screenshot_requested && m_screenshot_state == ScreenshotState::None)
-		return;
-	const bool screenshotRequested = true;
-	const bool rtpRequested = false;
 #endif
+	if (!screenshotRequested)
+		return;
 
-	if (screenshotRequested && m_mainLayer.GetDrawable())
+	if (m_mainLayer.GetDrawable())
 	{
 		// we already took a pad view screenshow and want a main window screenshot
 		if (m_screenshot_state == ScreenshotState::Main && padView)
@@ -487,7 +477,7 @@ void MetalRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool padV
 		break;
 	}
 
-	if (formatValid && screenshotRequested)
+	if (formatValid)
 		SaveScreenshot(rgb_data, width, height, !padView);
 }
 
