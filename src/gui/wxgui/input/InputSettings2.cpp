@@ -904,9 +904,8 @@ void InputSettings2::on_controller_remove(wxCommandEvent& event)
 			page_data.m_controller->remove_controller(controller->ref());
 			page_data.m_panels[page_data.m_controller->type()]->load_controller(page_data.m_controller);
 		}
+		page_data.m_panels[page_data.m_controller->type()]->reset_colours();
 	}
-
-	page_data.m_panels[page_data.m_controller->type()]->reset_colours();
 
 	api_box->Delete(selection);
 	api_box->Refresh();
