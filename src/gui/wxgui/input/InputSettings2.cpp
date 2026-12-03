@@ -259,6 +259,7 @@ wxWindow* InputSettings2::initialize_page(size_t index)
 
 #ifdef HAS_BLUEZ
 		auto* pairingDialog = new wxButton(page, wxID_ANY, _("Pair Wii/Wii U Controller"));
+		pairingDialog->SetToolTip(_("To pair a Wiimote, press its 1 and 2 buttons at the same time as you click this button"));
 		pairingDialog->Bind(wxEVT_BUTTON, [this](wxEvent&) {
 			PairingDialog pairing_dialog(this);
 			pairing_dialog.ShowModal();
