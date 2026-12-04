@@ -527,16 +527,9 @@ LatteFetchShader* LatteFetchShader::FindByGPUState()
 	FetchShaderLookupInfo* lookupInfo = g_fetchShaderLookupCache.lookup(fsPhysAddr24);
 	if (lookupInfo)
 	{
-		// return fetch shader if still the same
-		uint32 fsSize = _getFSProgramSize();
-		uint32 framesSinceLastAccess = LatteGPUState.frameCounter - lookupInfo->lastFrameAccessed;
-		if (lookupInfo->programSize == fsSize && framesSinceLastAccess == 0)
-		{
-			lookupInfo->lastFrameAccessed = LatteGPUState.frameCounter;
-			return lookupInfo->fetchShader;
-		}
 		// update lookup info
-		CacheHash fsHash = CalculateCacheHash(_getFSProgramPtr(), _getFSProgramSize());
+		uint32 fsSize = _getFSProgramSize();
+		CacheHash fsHash = CalculateCacheHash(_getFSProgramPtr(), fsSize);
 		if (lookupInfo->fetchShader->m_cacheHash == fsHash && lookupInfo->programSize == fsSize) // check if its still the same hash
 		{
 			lookupInfo->lastFrameAccessed = LatteGPUState.frameCounter;
@@ -574,6 +567,22 @@ LatteFetchShader* LatteFetchShader::FindByGPUState()
 #endif
 	}
 	return lookupInfo->fetchShader;
+}
+
+void LatteFetchShader::InvalidateByAddress(MPTR addressPhys)
+{
+	uint32 fsPhysAddr24 = addressPhys >> 8;
+	FetchShaderLookupInfo* lookupInfo = g_fetchShaderLookupCache.lookup(fsPhysAddr24);
+	if (lookupInfo)
+	{
+		if (lookupInfo->fetchShader)
+		{
+			while (!lookupInfo->fetchShader->m_shaderStateCacheKeys.empty())
+				LatteSHRC_RemoveShaderStateCacheEntryByKey(lookupInfo->fetchShader->m_shaderStateCacheKeys.back());
+		}
+		g_fetchShaderLookupCache.erase(fsPhysAddr24);
+		delete lookupInfo;
+	}
 }
 
 FSpinlock s_spinlockFetchShaderCache;

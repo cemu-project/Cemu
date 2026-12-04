@@ -1239,35 +1239,49 @@ void LatteSHRC_UpdateActiveShaders()
 	auto it = s_shaderStateCache.find(h);
 	if (it != s_shaderStateCache.end())
 	{
-		shaderStateInfo = &it->second;
-		shaderStateInfo->lastAccessFrameCount = LatteGPUState.frameCounter;
-		uint64 combinedAuxHash = CalcCombinedAuxHash(shaderStateInfo->fetchShader, shaderStateInfo->vertexShader, shaderStateInfo->pixelShader);
-		if (shaderStateInfo->combinedAuxHash == combinedAuxHash) [[likely]]
+		// if fetch shader was used within last 3 frames then don't re-hash
+		if ((LatteGPUState.frameCounter - it->second.lastAccessFrameCount) < 3 || (it->second.fetchShader->m_cacheHash == LatteFetchShader::CalculateCacheHash(memory_getPointerFromPhysicalOffset(fsProgramAddr), fsProgramSize) ))
 		{
-			_activeFetchShader = shaderStateInfo->fetchShader;
-			_activeVertexShader = shaderStateInfo->vertexShader;
-			_activePixelShader = shaderStateInfo->pixelShader;
-			_activeGeometryShader = shaderStateInfo->geometryShader;
-			LatteGPUState.activeShaderHasError = shaderStateInfo->shaderError;
-			return;
-		}
-		for (auto& auxVariant : shaderStateInfo->auxVariants)
-		{
-			if (auxVariant.combinedAuxHash == combinedAuxHash)
+			shaderStateInfo = &it->second;
+			shaderStateInfo->lastAccessFrameCount = LatteGPUState.frameCounter;
+#ifdef CEMU_DEBUG_ASSERT
+			if (shaderStateInfo->fetchShader)
+			{
+				LatteFetchShader::CacheHash dbgFsHash = LatteFetchShader::CalculateCacheHash(memory_getPointerFromPhysicalOffset(fsProgramAddr), fsProgramSize);
+				cemu_assert_debug(shaderStateInfo->fetchShader->m_cacheHash == dbgFsHash); // mismatching fetch shader
+			}
+#endif
+			uint64 combinedAuxHash = CalcCombinedAuxHash(shaderStateInfo->fetchShader, shaderStateInfo->vertexShader, shaderStateInfo->pixelShader);
+			if (shaderStateInfo->combinedAuxHash == combinedAuxHash) [[likely]]
 			{
 				_activeFetchShader = shaderStateInfo->fetchShader;
-				_activeVertexShader = auxVariant.vertexShader;
-				_activePixelShader = auxVariant.pixelShader;
-				_activeGeometryShader = auxVariant.geometryShader;
-				LatteGPUState.activeShaderHasError = auxVariant.hasError;
+				_activeVertexShader = shaderStateInfo->vertexShader;
+				_activePixelShader = shaderStateInfo->pixelShader;
+				_activeGeometryShader = shaderStateInfo->geometryShader;
+				LatteGPUState.activeShaderHasError = shaderStateInfo->shaderError;
 				return;
 			}
+			for (auto& auxVariant : shaderStateInfo->auxVariants)
+			{
+				if (auxVariant.combinedAuxHash == combinedAuxHash)
+				{
+					_activeFetchShader = shaderStateInfo->fetchShader;
+					_activeVertexShader = auxVariant.vertexShader;
+					_activePixelShader = auxVariant.pixelShader;
+					_activeGeometryShader = auxVariant.geometryShader;
+					LatteGPUState.activeShaderHasError = auxVariant.hasError;
+					return;
+				}
+			}
+		}
+		else
+		{
+			LatteSHRC_RemoveShaderStateCacheEntryByKey(h);
 		}
 	}
 	// no cache entry found, get/create shaders individually and add to cache
 	LatteFetchShader* fetchShader = LatteSHRC_GetOrCreateFetchShader();
 	_activeFetchShader = fetchShader;
-
 	// check whether shaders have errors
 	bool shaderError = LatteGPUState.activeShaderHasError;
 	LatteDecompilerShader* vertexShader = LatteSHRC_GetOrCreateVertexShader((uint8*)memory_getPointerFromPhysicalOffset(vsProgramAddr), vsProgramSize, geometryShaderUsed, fetchShader);

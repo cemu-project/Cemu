@@ -4,6 +4,7 @@
 #include "Cafe/HW/Latte/Renderer/Renderer.h"
 #include "Cafe/HW/Latte/Core/Latte.h"
 #include "Cafe/HW/Latte/Core/LatteShader.h"
+#include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "Cafe/HW/Latte/Core/LatteAsyncCommands.h"
 #include "Cafe/HW/Latte/Core/LattePerformanceMonitor.h"
 #include "Cafe/HW/Latte/Core/LatteIndices.h"
@@ -13,8 +14,6 @@
 
 #include "Cafe/OS/libs/coreinit/coreinit_Time.h"
 #include "Cafe/OS/libs/TCL/TCL.h" // TCL currently handles the GPU command ringbuffer
-
-#include "Cafe/CafeSystem.h"
 
 #include <boost/container/small_vector.hpp>
 
@@ -230,6 +229,9 @@ LatteCMDPtr LatteCP_itSurfaceSync(LatteCMDPtr cmd)
 	// texture invalidation
 	if (HAS_FLAG(invalidationFlags, Latte::E_COHER_CNTL::TC_ACTION_ENA))
 		LatteTexture_Invalidate(addressPhys, size);
+	// shader invalidation
+	if (HAS_FLAG(invalidationFlags, Latte::E_COHER_CNTL::SH_ACTION_ENA))
+		LatteFetchShader::InvalidateByAddress(addressPhys);
 	return cmd;
 }
 
