@@ -192,7 +192,7 @@ namespace snd_core
 		cemuLog_log(LogType::SoundAPI, "AXGetDeviceMode({})", hCPU->gpr[3]);
 		ppcDefineParamS32(device, 0);
 		ppcDefineParamU32BEPtr(mode, 1);
-		*mode = AXGetDeviceMode(device);
+		*mode = AXGetDeviceModeInternal(device);
 		osLib_returnFromFunction(hCPU, 0);
 	}
 
@@ -411,7 +411,10 @@ namespace snd_core
 	{
 		// snd_core
 		cafeExportRegister("snd_core", AXSetVoiceDeviceMix, LogType::SoundAPI);
+		cafeExportRegister("snd_core", AXSetVoiceMix, LogType::SoundAPI);
+		cafeExportRegister("snd_core", AXSetVoiceDRCMix, LogType::SoundAPI);
 		cafeExportRegister("snd_core", AXComputeLpfCoefs, LogType::SoundAPI);
+		cafeExportRegister("snd_core", AXDecodeAdpcmData, LogType::SoundAPI);
 
 		cafeExportRegister("snd_core", AXSetVoiceState, LogType::SoundAPI);
 		cafeExportRegister("snd_core", AXSetVoiceType, LogType::SoundAPI);
@@ -443,7 +446,10 @@ namespace snd_core
 
 		// sndcore2
 		cafeExportRegister("sndcore2", AXSetVoiceDeviceMix, LogType::SoundAPI);
+		cafeExportRegister("sndcore2", AXSetVoiceMix, LogType::SoundAPI);
+		cafeExportRegister("sndcore2", AXSetVoiceDRCMix, LogType::SoundAPI);
 		cafeExportRegister("sndcore2", AXComputeLpfCoefs, LogType::SoundAPI);
+		cafeExportRegister("sndcore2", AXDecodeAdpcmData, LogType::SoundAPI);
 
 		cafeExportRegister("sndcore2", AXSetVoiceState, LogType::SoundAPI);
 		cafeExportRegister("sndcore2", AXSetVoiceType, LogType::SoundAPI);
@@ -646,6 +652,7 @@ namespace snd_core
 			cafeExportRegister("sndcore2", AXSetMultiVoiceState, LogType::SoundAPI);
 			cafeExportRegister("sndcore2", AXSetMultiVoiceAdpcmLoop, LogType::SoundAPI);
 			cafeExportRegister("sndcore2", AXIsMultiVoiceRunning, LogType::SoundAPI);
+			cafeExportRegister("sndcore2", AXSetMultiVoiceDeviceMix, LogType::SoundAPI);
 
 			RegisterVoiceFunctions();
 		};

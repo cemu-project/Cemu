@@ -468,6 +468,7 @@ private:
 			bool present_wait = false; // VK_KHR_present_wait
 			bool depth_clip_enable = false; // VK_EXT_depth_clip_enable
 			bool pipeline_robustness = false; // VK_EXT_pipeline_robustness
+			bool vertex_attribute_divisor = false; // VK_KHR_vertex_attribute_divisor (with supportsNonZeroFirstInstance, vertexAttributeInstanceRateDivisor and maxVertexAttribDivisor >= 0xFFFF)
 			bool attachment_feedback_loop_layout = false; // VK_EXT_attachment_feedback_loop_layout
 			bool attachment_feedback_loop_dynamic_state = false; // VK_EXT_attachment_feedback_loop_dynamic_state (this is forced to false if VK_EXT_attachment_feedback_loop_layout is not supported)
 		}deviceExtensions;
@@ -490,6 +491,7 @@ private:
 			uint32 calcUniformBufferAlignmentM1{};
 		}limits;
 
+		bool geometryShader{ false };
 		bool usingDebugMarkerTool{ false }; // validation layer or other tool capable of handling debug markers is used
 		bool usingTracingTool{ false }; // frame debugger or other API replaying tool is used
 		bool disableMultithreadedCompilation{ false }; // for old nvidia drivers
@@ -556,6 +558,7 @@ private:
 	VkDescriptorSetInfo* draw_getOrCreateDescriptorSet(PipelineInfo* pipeline_info, LatteDecompilerShader* shader);
 	void draw_prepareDescriptorSets(PipelineInfo* pipeline_info, VkDescriptorSetInfo*& vertexDS, VkDescriptorSetInfo*& pixelDS, VkDescriptorSetInfo*& geometryDS);
 	void draw_handleSpecialState5();
+	bool draw_handleRECTFallback(uint32& count, MPTR& indexDataMPTR, LatteIndexType& indexType);
 
 	// draw synchronization helper
 	void sync_inputTexturesChanged(bool withinFeedbackLoopRenderPass = false);
@@ -681,6 +684,7 @@ private:
 	bool m_submitOnIdle{}; // submit current buffer if Latte command processor goes into idle state (no more commands or waiting for externally signaled condition)
 
 	// drawcall handling
+	bool draw_execute_precheck(uint32 instanceCount, uint32& count, MPTR& indexDataMPTR, Latte::LATTE_VGT_DMA_INDEX_TYPE::E_INDEX_TYPE& indexType);
 	void draw_execute_first(uint32 baseVertex, uint32 baseInstance, uint32 instanceCount, uint32 count, MPTR indexDataMPTR, Latte::LATTE_VGT_DMA_INDEX_TYPE::E_INDEX_TYPE indexType, const LatteDrawcallContext& drawcallContext);
 	void draw_execute_continued(uint32 baseVertex, uint32 baseInstance, uint32 instanceCount, uint32 count, MPTR indexDataMPTR, Latte::LATTE_VGT_DMA_INDEX_TYPE::E_INDEX_TYPE indexType, const LatteDrawcallContext& drawcallContext);
 
@@ -720,6 +724,7 @@ private:
 	}m_occlusionQueries;
 
 	// barrier
+	VkPipelineStageFlags m_graphicsShaderStageMask{};
 
 	enum SYNC_OP : uint32
 	{
@@ -748,13 +753,13 @@ private:
 		if constexpr ((TSyncOp & BUFFER_SHADER_READ) != 0)
 		{
 			// in theory: VK_ACCESS_INDEX_READ_BIT should be set here too but indices are currently separated
-			stages |= VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			stages |= VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | m_graphicsShaderStageMask;
 			accessFlags |= VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_SHADER_READ_BIT;
 		}
 
 		if constexpr ((TSyncOp & BUFFER_SHADER_WRITE) != 0)
 		{
-			stages |= VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			stages |= m_graphicsShaderStageMask;
 			accessFlags |= VK_ACCESS_SHADER_WRITE_BIT;
 		}
 
@@ -799,7 +804,7 @@ private:
 
 		if constexpr ((TSyncOp & IMAGE_READ) != 0)
 		{
-			stages |= VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_GEOMETRY_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			stages |= m_graphicsShaderStageMask;
 			accessFlags |= VK_ACCESS_SHADER_READ_BIT;
 
 			stages |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;

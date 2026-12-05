@@ -4,20 +4,10 @@
 #include "Cafe/HW/Latte/Core/LatteShaderAssembly.h"
 #include "Cafe/HW/Latte/LegacyShaderDecompiler/LatteDecompilerInstructions.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
-
 #include "Cafe/HW/Latte/Core/LattePM4.h"
+#include "Cafe/HW/Latte/Core/LatteSoftware.h"
 
 #define GPU7_ENDIAN_8IN32 2
-
-typedef struct  
-{
-	union
-	{
-		float f[4];
-		uint32 u32[4];
-		sint32 s32[4];
-	};
-}LatteReg_t;
 
 #define REG_AR	(128)
 
@@ -684,7 +674,6 @@ void LatteSoftware_singleRun()
 				else
 				{
 					// unhandled export
-					cemu_assert_unimplemented();
 				}
 			}
 			else if (cf_inst23_7 == GPU7_CF_INST_TEX)
@@ -870,9 +859,9 @@ void LatteSoftware_loadVertexAttributes(sint32 index)
 	}
 }
 
-float* LatteSoftware_getPositionExport()
+LatteReg_t& LatteSoftware_getPositionExport()
 {
-	return LatteSWCtx.export_pos.f;
+	return LatteSWCtx.export_pos;
 }
 
 void LatteSoftware_executeVertex(sint32 index)

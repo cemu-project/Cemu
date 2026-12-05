@@ -72,7 +72,7 @@ namespace snd_core
 		}
 	}
 
-	sint32 AXGetDeviceMode(sint32 device)
+	sint32 AXGetDeviceModeInternal(sint32 device)
 	{
 		if (device == AX_DEV_TV || device == AX_DEV_DRC || device == AX_DEV_RMT)
 			return __AXMode[device];

@@ -683,7 +683,7 @@ void prudpClient::HandleIncomingPacket(std::unique_ptr<prudpIncomingPacket> inco
 		{
 			// other side is asking for ping ack
 			cemuLog_log(LogType::PRUDP, "[PRUDP] Received ping packet with NEED_ACK set. Sending ACK back");
-			prudpPacket ackPacket(&m_streamSettings, m_srcVPort, m_dstVPort, prudpPacket::TYPE_PING, prudpPacket::FLAG_ACK, this->m_clientSessionId, incomingPacket->sequenceId, 0);
+			prudpPacket ackPacket(&m_streamSettings, m_srcVPort, m_dstVPort, prudpPacket::TYPE_PING, prudpPacket::FLAG_ACK, this->m_clientSessionId, incomingPacket->sequenceId, this->m_serverConnectionSignature);
 			if(!incomingPacket->packetData.empty())
 				ackPacket.setData(incomingPacket->packetData.data(), incomingPacket->packetData.size());
 			DirectSendPacket(&ackPacket);

@@ -455,6 +455,21 @@ void MetalRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool padV
 			rgb_data.emplace_back(SRGBComponentToRGB(*(ptr + 2)));
 		}
 		break;
+	case MTL::PixelFormatRGB10A2Unorm:
+	    for (auto ptr = buffer.memPtr; ptr < buffer.memPtr + size; ptr += 4)
+	    {
+	        uint32_t packed;
+	        std::memcpy(&packed, ptr, sizeof(packed));
+	
+	        const uint32_t r = packed & 0x3FF;
+	        const uint32_t g = (packed >> 10) & 0x3FF;
+	        const uint32_t b = (packed >> 20) & 0x3FF;
+	
+	        rgb_data.emplace_back((r * 255 + 511) / 1023);
+	        rgb_data.emplace_back((g * 255 + 511) / 1023);
+	        rgb_data.emplace_back((b * 255 + 511) / 1023);
+	    }
+	    break;
 	default:
 		cemuLog_log(LogType::Force, "Unsupported screenshot texture pixel format {}", pixelFormat);
 		formatValid = false;
