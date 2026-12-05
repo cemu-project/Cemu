@@ -120,9 +120,14 @@ option(ENABLE_OPENGL "Enables the OpenGL backend" ${ENABLE_OPENGL_DEFAULT})
 option(ENABLE_VULKAN "Enables the Vulkan backend" ON)
 option(ENABLE_METAL "Enables the Metal backend" ${ENABLE_METAL_DEFAULT})
 option(ENABLE_DISCORD_RPC "Enables the Discord Rich Presence feature" ON)
+option(ENABLE_GAMEPAD_RTP "Enables streaming the gamepad screen via RTP" OFF)
 
 if (ENABLE_METAL AND NOT APPLE)
     message(FATAL_ERROR "Metal backend is only supported on Apple platforms")
+endif()
+
+if (ENABLE_GAMEPAD_RTP AND NOT APPLE AND NOT ENABLE_METAL)
+    message(FATAL_ERROR "Gamepad RTP streaming is only supported on Apple platforms with Metal backend")
 endif()
 
 # input backends
@@ -213,6 +218,10 @@ if (ENABLE_METAL)
     include_directories(${CMAKE_SOURCE_DIR}/dependencies/metal-cpp)
 
     add_compile_definitions(ENABLE_METAL)
+endif()
+
+if (ENABLE_GAMEPAD_RTP)
+	add_compile_definitions(ENABLE_GAMEPAD_RTP)
 endif()
 
 if (ENABLE_DISCORD_RPC)

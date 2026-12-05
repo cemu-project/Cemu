@@ -256,6 +256,13 @@ wxPanel* GeneralSettings2::AddGeneralPage(wxNotebook* notebook)
 			third_row->Add(m_play_boot_sound, 0, botflag, 5);
 			CountRowElement();
 
+#if ENABLE_GAMEPAD_RTP
+			m_host_gamepad_screen_rtp = new wxCheckBox(box, wxID_ANY, _("Stream gamepad screen over RTP"));
+			m_host_gamepad_screen_rtp->SetToolTip(_("Streams the gamepad screen as H.264 over RTP"));
+			third_row->Add(m_host_gamepad_screen_rtp, 0, botflag, 5);
+			CountRowElement();
+#endif
+
 			m_auto_update = new wxCheckBox(box, wxID_ANY, _("Automatically check for updates"));
 			m_auto_update->SetToolTip(_("Automatically checks for new cemu versions on startup"));
 			third_row->Add(m_auto_update, 0, botflag, 5);
@@ -277,6 +284,54 @@ wxPanel* GeneralSettings2::AddGeneralPage(wxNotebook* notebook)
 
 		general_panel_sizer->Add(box_sizer, 0, wxEXPAND | wxALL, 5);
 	}
+
+#if ENABLE_GAMEPAD_RTP
+	{
+		auto* rtp_box = new wxStaticBox(panel, wxID_ANY, _("Gamepad Screen RTP"));
+		m_rtp_box_sizer = new wxStaticBoxSizer(rtp_box, wxVERTICAL);
+
+		m_rtp_streaming_panel = new wxPanel(rtp_box);
+		auto* rtp_sizer = new wxBoxSizer(wxVERTICAL);
+		auto* rtp_grid = new wxFlexGridSizer(3, 2, 5, 5);
+		rtp_grid->AddGrowableCol(1);
+		const wxSize rtp_label_size{120, -1};
+
+		auto* destination_label = new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Destination"));
+		destination_label->SetMinSize(rtp_label_size);
+		rtp_grid->Add(destination_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
+		m_rtp_address = new wxTextCtrl(m_rtp_streaming_panel, wxID_ANY);
+		auto* destination_sizer = new wxBoxSizer(wxHORIZONTAL);
+		destination_sizer->Add(m_rtp_address, 1, wxEXPAND);
+		destination_sizer->Add(new wxStaticText(m_rtp_streaming_panel, wxID_ANY, ":"), 0,
+							   wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 4);
+		m_rtp_port = new wxSpinCtrl(m_rtp_streaming_panel, wxID_ANY, wxEmptyString,
+									wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1,
+									std::numeric_limits<uint16_t>::max());
+		m_rtp_port->SetMinSize({80, -1});
+		destination_sizer->Add(m_rtp_port, 0, wxEXPAND);
+		rtp_grid->Add(destination_sizer, 1, wxEXPAND);
+
+		auto* bitrate_label = new wxStaticText(m_rtp_streaming_panel, wxID_ANY, _("Bitrate (kbps)"));
+		bitrate_label->SetMinSize(rtp_label_size);
+		rtp_grid->Add(bitrate_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 5);
+		m_rtp_bitrate = new wxSpinCtrl(m_rtp_streaming_panel, wxID_ANY, wxEmptyString,
+									   wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 100, 50000);
+		rtp_grid->Add(m_rtp_bitrate, 1, wxEXPAND);
+
+		rtp_sizer->Add(rtp_grid, 0, wxEXPAND | wxALL, 5);
+		m_rtp_streaming_panel->SetSizer(rtp_sizer);
+		m_rtp_box_sizer->Add(m_rtp_streaming_panel, 0, wxEXPAND);
+
+		m_host_gamepad_screen_rtp->Bind(wxEVT_CHECKBOX, [this, rtp_box](wxCommandEvent&) {
+			const bool checked = m_host_gamepad_screen_rtp->IsChecked();
+			m_rtp_box_sizer->Show(checked);
+			rtp_box->Show(checked);
+			rtp_box->GetParent()->Layout();
+		});
+
+		general_panel_sizer->Add(m_rtp_box_sizer, 0, wxEXPAND | wxALL, 5);
+	}
+#endif
 
 	{
 		auto* outerMlcBox = new wxStaticBox(panel, wxID_ANY, _("Custom MLC path"));
@@ -1134,6 +1189,12 @@ void GeneralSettings2::StoreConfig()
 #endif
 	config.play_boot_sound = m_play_boot_sound->IsChecked();
 	config.disable_screensaver = m_disable_screensaver->IsChecked();
+#if ENABLE_GAMEPAD_RTP
+	config.host_gamepad_screen_rtp = m_host_gamepad_screen_rtp->IsChecked();
+	config.rtp_address = m_rtp_address->GetValue().utf8_string();
+	config.rtp_port = m_rtp_port->GetValue();
+	config.rtp_bitrate_kbps = m_rtp_bitrate->GetValue();
+#endif
 	// toggle while a game is running
 	if (CafeSystem::IsTitleRunning())
 	{
@@ -1893,6 +1954,15 @@ void GeneralSettings2::ApplyConfig()
 
 	m_disable_screensaver->SetValue(config.disable_screensaver);
 	m_play_boot_sound->SetValue(config.play_boot_sound);
+
+#if ENABLE_GAMEPAD_RTP
+	m_host_gamepad_screen_rtp->SetValue(config.host_gamepad_screen_rtp);
+	m_rtp_address->SetValue(wxString::FromUTF8(config.rtp_address.GetValue()));
+	m_rtp_port->SetValue(config.rtp_port);
+	m_rtp_bitrate->SetValue(config.rtp_bitrate_kbps);
+	m_rtp_streaming_panel->Show(config.host_gamepad_screen_rtp);
+#endif
+
 #if BOOST_OS_WINDOWS
 	m_msw_theme->SetSelection(wxGUIconfig.msw_theme);
 #endif
