@@ -70,6 +70,7 @@ void wxCemuConfig::Load(XMLConfigParser& parser)
 	column_width.version = loadColumnSize("version_width", DefaultColumnSize::version);
 	column_width.dlc = loadColumnSize("dlc_width", DefaultColumnSize::dlc);
 	column_width.game_time = loadColumnSize("game_time_width", DefaultColumnSize::game_time);
+	column_width.active_time = loadColumnSize("active_time_width", DefaultColumnSize::active_time);
 	column_width.game_started = loadColumnSize("game_started_width", DefaultColumnSize::game_started);
 	column_width.region = loadColumnSize("region_width", DefaultColumnSize::region);
 	column_width.title_id = loadColumnSize("title_id", DefaultColumnSize::title_id);
@@ -162,6 +163,7 @@ void wxCemuConfig::Save(XMLConfigParser& config)
 	gamelist.set("version_width", column_width.version);
 	gamelist.set("dlc_width", column_width.dlc);
 	gamelist.set("game_time_width", column_width.game_time);
+	gamelist.set("active_time_width", column_width.active_time);
 	gamelist.set("game_started_width", column_width.game_started);
 	gamelist.set("region_width", column_width.region);
 	gamelist.set("title_id", column_width.title_id);

@@ -1,6 +1,7 @@
 #include <util/helpers/helpers.h>
 #include "iosu_pdm.h"
 #include "Cafe/CafeSystem.h"
+#include "input/api/ControllerState.h"
 #include "config/ActiveSettings.h"
 #include "Common/FileStream.h"
 #include "util/helpers/Semaphore.h"
@@ -69,6 +70,8 @@ namespace iosu
 			PlayStatsEntry entry[NUM_PLAY_STATS_ENTRIES];
 		}PlayStats;
 
+		std::unordered_map<uint64, uint32> sActivePlayMinutes; // Cemu-only active play time per title, guarded by sPlaystatsLock
+
 		void CreatePlaystats()
 		{
 			PlayStats.fs = FileStream::createFile2(GetPDFile("PlayStats.dat"));
@@ -131,6 +134,7 @@ namespace iosu
 			PlayStats.numEntries = 0;
 			for(auto& it : PlayStats.entry)
 				it = PlayStatsEntry{};
+			sActivePlayMinutes.clear();
 		}
 
 		PlayStatsEntry* PlayStats_GetEntry(uint64 titleId)
@@ -229,6 +233,56 @@ namespace iosu
 			entry->totalMinutesPlayed += additionalMinutes;
 			entry->mostRecentDayIndex = GetTodaysDayIndex();
 			PlayStats_WriteEntryNoLock(entry);
+		}
+
+		// Cemu-only: minutes with controller activity, kept apart from the console-format PlayStats.dat
+		struct ActivePlayTimeEntry
+		{
+			uint64be titleId;
+			uint32be minutes;
+			uint32be padding;
+		};
+		static_assert(sizeof(ActivePlayTimeEntry) == 0x10);
+
+		void LoadActivePlayTime()
+		{
+			std::unique_lock _l(sPlaystatsLock);
+			sActivePlayMinutes.clear();
+			auto data = FileStream::LoadIntoMemory(GetPDFile("CemuActivePlayTime.dat"));
+			if (!data)
+				return;
+			for (size_t i = 0; i + sizeof(ActivePlayTimeEntry) <= data->size(); i += sizeof(ActivePlayTimeEntry))
+			{
+				ActivePlayTimeEntry e;
+				memcpy(&e, data->data() + i, sizeof(e));
+				sActivePlayMinutes[e.titleId] = e.minutes;
+			}
+		}
+
+		void ActivePlayTime_AddMinutes(uint64 titleId, uint32 additionalMinutes)
+		{
+			std::unique_lock _l(sPlaystatsLock);
+			sActivePlayMinutes[titleId] += additionalMinutes;
+			std::vector<ActivePlayTimeEntry> entries;
+			for (auto& [id, minutes] : sActivePlayMinutes)
+				entries.push_back({id, minutes, 0});
+			// write to a temp file and rename, so a crash mid-write can't wipe all entries
+			fs::path path = GetPDFile("CemuActivePlayTime.dat");
+			fs::path tmpPath = GetPDFile("CemuActivePlayTime.dat.tmp");
+			FileStream* file = FileStream::createFile2(tmpPath);
+			if (!file)
+			{
+				cemuLog_log(LogType::Force, "Unable to write CemuActivePlayTime.dat");
+				return;
+			}
+			uint32 size = (uint32)(entries.size() * sizeof(ActivePlayTimeEntry));
+			bool ok = file->writeData(entries.data(), size) == size;
+			delete file;
+			std::error_code ec;
+			if (ok)
+				fs::rename(tmpPath, path, ec);
+			if (!ok || ec)
+				cemuLog_log(LogType::Force, "Failed to write CemuActivePlayTime.dat");
 		}
 
 		struct PlayDiaryHeader
@@ -345,6 +399,11 @@ namespace iosu
 			stat.last_played.month = 0;
 			stat.last_played.day = 0;
 			stat.numMinutesPlayed = 0;
+			{
+				std::unique_lock _l(sPlaystatsLock);
+				auto it = sActivePlayMinutes.find(titleId);
+				stat.numMinutesActive = it != sActivePlayMinutes.end() ? it->second : 0;
+			}
 			std::unique_lock _lock(sDiaryLock);
 			// the play stats give us last time played and the total minutes
 			PlayStatsEntry* playStats = PlayStats_GetEntry(titleId);
@@ -393,6 +452,12 @@ namespace iosu
 
 			auto startTime = std::chrono::steady_clock::now();
 			uint32 prevMinuteCounter = 0;
+			// active time only counts while the controller was used within the last minute
+			constexpr auto kIdleTimeout = std::chrono::minutes(1);
+			std::chrono::steady_clock::duration activeTime{};
+			auto prevTime = startTime;
+			g_lastControllerInputTime.store(startTime.time_since_epoch().count(), std::memory_order_relaxed); // launching counts as activity
+			uint32 prevActiveMinuteCounter = 0;
 			while (true)
 			{
 				sPDMSem.decrementWithWaitAndTimeout(15000);
@@ -406,6 +471,16 @@ namespace iosu
 					// todo - also update PlayDiary (and other files)
 					prevMinuteCounter = elapsedMinutes;
 				}
+				std::chrono::steady_clock::time_point lastInput{std::chrono::steady_clock::duration(g_lastControllerInputTime.load(std::memory_order_relaxed))};
+				if (currentTime - lastInput < kIdleTimeout)
+					activeTime += currentTime - prevTime;
+				prevTime = currentTime;
+				uint32 activeMinutes = std::chrono::duration_cast<std::chrono::minutes>(activeTime).count();
+				if (activeMinutes > prevActiveMinuteCounter)
+				{
+					ActivePlayTime_AddMinutes(titleId, activeMinutes - prevActiveMinuteCounter);
+					prevActiveMinuteCounter = activeMinutes;
+				}
 			}
 		}
 
@@ -415,6 +490,7 @@ namespace iosu
 			{
 				OpenPlaystats();
 				OpenPlayDiary();
+				LoadActivePlayTime();
 			}
 
 			void PDMUnloadAll()

@@ -32,6 +32,7 @@ namespace iosu
 				std::weak_ordering operator<=>(const LastPlayDate& b) const;
 			}last_played;
 			uint32 numMinutesPlayed;
+			uint32 numMinutesActive; // only minutes with controller input (Cemu-only)
 		};
 
 		bool GetStatForGamelist(uint64 titleId, GameListStat& stat);

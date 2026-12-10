@@ -63,6 +63,10 @@ const ControllerState& ControllerBase::update_state()
 
 	WindowSystem::CaptureInput(result, m_last_state);
 
+	// held buttons/sticks count as activity too (e.g. holding forward)
+	if (!result.buttons.IsIdle() || result != m_last_state)
+		g_lastControllerInputTime.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_relaxed);
+
 	m_last_state = std::move(result);
 	return m_last_state;
 }
