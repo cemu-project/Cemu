@@ -444,11 +444,28 @@ namespace iosu
 		std::thread sPDMTimeTrackingThread;
 		CounterSemaphore sPDMSem;
 		std::atomic_bool sPDMRequestExitThread{ false };
+		std::atomic<uint32> sOverlayTotalActiveMinutes{0};
+		std::atomic<uint32> sOverlaySessionActiveMinutes{0};
+
+		void GetActivePlayTimeForOverlay(uint32& totalMinutes, uint32& sessionMinutes)
+		{
+			totalMinutes = sOverlayTotalActiveMinutes.load(std::memory_order_relaxed);
+			sessionMinutes = sOverlaySessionActiveMinutes.load(std::memory_order_relaxed);
+		}
 
 		void TimeTrackingThread(uint64 titleId)
 		{
 			SetThreadName("PlayDiaryThread");
 			PlayStatsEntry* playStatsEntry = PlayStats_BeginNewTracking(titleId);
+			uint32 baseActiveMinutes = 0;
+			{
+				std::unique_lock _l(sPlaystatsLock);
+				auto it = sActivePlayMinutes.find(titleId);
+				if (it != sActivePlayMinutes.end())
+					baseActiveMinutes = it->second;
+			}
+			sOverlayTotalActiveMinutes = baseActiveMinutes;
+			sOverlaySessionActiveMinutes = 0;
 
 			auto startTime = std::chrono::steady_clock::now();
 			uint32 prevMinuteCounter = 0;
@@ -480,6 +497,8 @@ namespace iosu
 				{
 					ActivePlayTime_AddMinutes(titleId, activeMinutes - prevActiveMinuteCounter);
 					prevActiveMinuteCounter = activeMinutes;
+					sOverlayTotalActiveMinutes = baseActiveMinutes + activeMinutes;
+					sOverlaySessionActiveMinutes = activeMinutes;
 				}
 			}
 		}

@@ -37,6 +37,9 @@ namespace iosu
 
 		bool GetStatForGamelist(uint64 titleId, GameListStat& stat);
 
+		// active play time of the running title (lock-free, for the overlay), updated every 15 seconds
+		void GetActivePlayTimeForOverlay(uint32& totalMinutes, uint32& sessionMinutes);
+
 		IOSUModule* GetModule();
 	};
 };
