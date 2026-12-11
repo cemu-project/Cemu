@@ -259,6 +259,7 @@ wxWindow* InputSettings2::initialize_page(size_t index)
 
 #ifdef HAS_BLUEZ
 		auto* pairingDialog = new wxButton(page, wxID_ANY, _("Pair Wii/Wii U Controller"));
+		pairingDialog->SetToolTip(_("To pair a Wiimote, press its 1 and 2 buttons at the same time as you click this button"));
 		pairingDialog->Bind(wxEVT_BUTTON, [this](wxEvent&) {
 			PairingDialog pairing_dialog(this);
 			pairing_dialog.ShowModal();
@@ -416,12 +417,8 @@ void InputSettings2::update_state()
 	// enabled correct panel for active controller
 	if (active_api && emulated_controller && emulated_controller->type() == active_api.value())
 	{
-		// same controller type panel already shown, refresh content of panels
-		for (auto* panel : page_data.m_panels)
-		{
-			if (panel)
-				panel->load_controller(page_data.m_controller);
-		}
+		// same controller type panel already shown, refresh only it: hidden panels of other types can't take this controller
+		page_data.m_panels[active_api.value()]->load_controller(page_data.m_controller);
 		return;
 	}
 
@@ -904,9 +901,8 @@ void InputSettings2::on_controller_remove(wxCommandEvent& event)
 			page_data.m_controller->remove_controller(controller->ref());
 			page_data.m_panels[page_data.m_controller->type()]->load_controller(page_data.m_controller);
 		}
+		page_data.m_panels[page_data.m_controller->type()]->reset_colours();
 	}
-
-	page_data.m_panels[page_data.m_controller->type()]->reset_colours();
 
 	api_box->Delete(selection);
 	api_box->Refresh();

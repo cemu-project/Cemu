@@ -4,6 +4,7 @@
 #include "Cafe/Account/Account.h"
 #include "config/CemuConfig.h"
 #include "config/ActiveSettings.h"
+#include "Cafe/IOSU/PDM/iosu_pdm.h"
 #include "WindowSystem.h"
 
 #include <imgui.h>
@@ -78,7 +79,7 @@ void LatteOverlay_renderOverlay(ImVec2& position, ImVec2& pivot, sint32 directio
 	const ImVec4 color = ImGui::ColorConvertU32ToFloat4(config.overlay.text_color);
 	ImGui::PushStyleColor(ImGuiCol_Text, color);
 	// stats overlay
-	if (config.overlay.fps || config.overlay.drawcalls || config.overlay.cpu_usage || config.overlay.cpu_per_core_usage || config.overlay.ram_usage)
+	if (config.overlay.fps || config.overlay.drawcalls || config.overlay.cpu_usage || config.overlay.cpu_per_core_usage || config.overlay.ram_usage || config.overlay.vram_usage || config.overlay.active_playtime || config.overlay.debug)
 	{
 		ImGui::SetNextWindowPos(position, ImGuiCond_Always, pivot);
 		ImGui::SetNextWindowBgAlpha(kBackgroundAlpha);
@@ -106,6 +107,13 @@ void LatteOverlay_renderOverlay(ImVec2& position, ImVec2& pivot, sint32 directio
 
 			if(config.overlay.vram_usage && g_state.vramUsage != -1 && g_state.vramTotal != -1)
 				ImGui::Text("VRAM: %dMB / %dMB", g_state.vramUsage, g_state.vramTotal);
+
+			if (config.overlay.active_playtime)
+			{
+				uint32 totalMinutes, sessionMinutes;
+				iosu::pdm::GetActivePlayTimeForOverlay(totalMinutes, sessionMinutes);
+				ImGui::Text("Played: %uh %02um (session: %uh %02um)", totalMinutes / 60, totalMinutes % 60, sessionMinutes / 60, sessionMinutes % 60);
+			}
 
 			if (config.overlay.debug)
 			{

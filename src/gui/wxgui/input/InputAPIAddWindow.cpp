@@ -55,7 +55,11 @@ InputAPIAddWindow::InputAPIAddWindow(wxWindow* parent, const wxPoint& position,
 
 		m_controller_list = new wxComboBox(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, nullptr,
 		                                   wxCB_READONLY);
+#if !(BOOST_OS_LINUX || BOOST_OS_BSD)
+		// wxGTK sends DROPDOWN after the popup is shown, so refilling here breaks it; on GTK the list is filled in on_api_selected instead
+		// shortcut: GTK users rescan by re-selecting the API; add a refresh button if that proves awkward
 		m_controller_list->Bind(wxEVT_COMBOBOX_DROPDOWN, &InputAPIAddWindow::on_controller_dropdown, this);
+#endif
 		m_controller_list->Bind(wxEVT_COMBOBOX, &InputAPIAddWindow::on_controller_selected, this);
 		m_controller_list->SetMinSize(wxSize(240, -1));
 		m_controller_list->Disable();
