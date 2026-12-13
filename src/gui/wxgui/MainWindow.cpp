@@ -2419,8 +2419,8 @@ void MainWindow::RecreateMenu()
 
 	// usb devices menu
 	wxMenu* usbDevicesMenu = new wxMenu();
-	usbDevicesMenu->AppendCheckItem(MAINFRAME_MENU_ID_USB_MOUSE, _("Emulate &mouse"));
-	usbDevicesMenu->AppendCheckItem(MAINFRAME_MENU_ID_USB_KEYBOARD, _("Emulate &keyboard"));
+	usbDevicesMenu->AppendCheckItem(MAINFRAME_MENU_ID_USB_MOUSE, _("Emulate USB &mouse"));
+	usbDevicesMenu->AppendCheckItem(MAINFRAME_MENU_ID_USB_KEYBOARD, _("Emulate USB &keyboard"));
 	usbDevicesMenu->Append(MAINFRAME_MENU_ID_USB_SETTINGS, _("More &settings..."));
 	usbDevicesMenu->AppendSeparator();
 	usbDevicesMenu->Append(MAINFRAME_MENU_ID_USB_SKYLANDERS, _("&Skylanders Portal"));

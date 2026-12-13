@@ -91,7 +91,7 @@ namespace CafeSystem
 	bool IsUSBMouseInUse();
 	void SetUSBMouseEnabled(bool enabled);
 
-	void NotifyKeyEvent(uint8 hidUsage, bool pressed);
+	void NotifyKeyEvent(uint8 hidUsage, bool pressed, uint32 unicode = 0);
 	void NotifyTextInput(uint32 codepoint);
 	bool IsTextInputActive();
 	bool IsUSBKeyboardInUse();

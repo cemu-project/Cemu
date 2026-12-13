@@ -1,5 +1,4 @@
 #include "Cafe/OS/common/OSCommon.h"
-#include "Cafe/OS/RPL/rpl.h"
 #include "Cafe/OS/libs/coreinit/coreinit_Alarm.h"
 #include "Cafe/OS/libs/coreinit/coreinit_Time.h"
 #include "Cafe/HW/Espresso/PPCCallback.h"
@@ -8,7 +7,7 @@
 #include "config/CemuConfig.h"
 #include "nsyskbd.h"
 
-// the host keyboard is channel 0, keys are always translated with the US layout
+// the host keyboard is channel 0 and printable keys use the host Unicode character. Special keys and KBDTranslateHidCode use the US layout
 namespace nsyskbd
 {
 	constinit COSStaticData s_kbdStaticData;
@@ -159,6 +158,16 @@ namespace nsyskbd
 		return entry[shifted ? 2 : 1];
 	}
 
+	uint16 SanitizeHostUnicode(uint32 codepoint)
+	{
+		if (codepoint < 0x20 || codepoint == 0x7F || codepoint > 0xFFFF)
+			return 0;
+		// exclude UTF-16 surrogates and private use area (used by Wii U special keys)
+		if (codepoint >= 0xD800 && codepoint <= 0xF8FF)
+			return 0;
+		return (uint16)codepoint;
+	}
+
 	/* channels */
 
 	struct KBDChannel
@@ -172,8 +181,10 @@ namespace nsyskbd
 		uint16 repeatDelay;
 		uint16 repeatRate;
 		uint8 repeatHidCode;
+		uint16 repeatUnicode;
 		uint64 repeatTime;
 		std::bitset<256> keysDown;
+		std::array<uint16, 256> keyUnicode{};
 		std::deque<KBDKeyEvent> queue;
 		std::vector<KBDKeyEvent> pendingEvents; // host keys not yet seen by the poll alarm
 	};
@@ -192,7 +203,9 @@ namespace nsyskbd
 		channel.modState = 0;
 		std::fill(std::begin(channel.modCounters), std::end(channel.modCounters), 0);
 		channel.repeatHidCode = 0;
+		channel.repeatUnicode = 0;
 		channel.keysDown.reset();
+		channel.keyUnicode.fill(0);
 		channel.queue.clear();
 		channel.pendingEvents.clear();
 	}
@@ -273,18 +286,27 @@ namespace nsyskbd
 		}
 	}
 
-	void ProcessKey(KBDChannel& channel, uint8 hidCode, uint32 keyState, std::vector<KBDKeyEvent>& events)
+	void ProcessKey(KBDChannel& channel, uint8 hidCode, uint32 keyState, uint16 hostUnicode, std::vector<KBDKeyEvent>& events)
 	{
 		// the US layout reports the non-US # key as backslash
 		if (hidCode == 0x32)
 			hidCode = 0x31;
-		const uint16 code = TranslateHidCode(hidCode, channel.modState);
+		uint16 code = TranslateHidCode(hidCode, channel.modState);
+		uint32 modState = channel.modState;
+		// use the host character for printable keys, keeping Wii U's 0xF0xx/0xF1xx special codes intact
+		if (code < 0xF000 && hostUnicode != 0)
+		{
+			code = hostUnicode;
+			// AltGr / Option sets ALT (and fake CTRL on Windows). Report it as ALTGR so games don't drop the character
+			if (modState & KBD_MS_ALT)
+				modState = (modState & ~(KBD_MS_CTRL | KBD_MS_ALT)) | KBD_MS_ALTGR;
+		}
 		KBDKeyEvent& keyEvent = events.emplace_back();
 		keyEvent = {};
 		keyEvent.channel = channel.index;
 		keyEvent.hidCode = hidCode;
 		keyEvent.state = keyState;
-		keyEvent.modState = channel.modState;
+		keyEvent.modState = modState;
 		keyEvent.unicode = code;
 
 		const bool isDown = (keyState & 1) != 0;
@@ -296,16 +318,19 @@ namespace nsyskbd
 		if (isDown)
 		{
 			channel.repeatHidCode = 0;
+			channel.repeatUnicode = 0;
 			const uint16 delay = keyState == KBD_KEY_STATE_REPEAT ? channel.repeatRate : channel.repeatDelay;
 			if (IsRepeatableKey(code) && delay != 0)
 			{
 				channel.repeatHidCode = hidCode;
+				channel.repeatUnicode = hostUnicode;
 				channel.repeatTime = coreinit::OSGetTime() + (uint64)delay * ESPRESSO_TIMER_CLOCK / 1000;
 			}
 		}
 		else if (hidCode == channel.repeatHidCode)
 		{
 			channel.repeatHidCode = 0;
+			channel.repeatUnicode = 0;
 		}
 	}
 
@@ -340,7 +365,7 @@ namespace nsyskbd
 		return s_hostKeyboardConnected;
 	}
 
-	void SetHostKeyState(uint8 usage, bool pressed)
+	void SetHostKeyState(uint8 usage, bool pressed, uint32 unicode)
 	{
 		std::unique_lock _l(s_mutex);
 		KBDChannel& channel = s_channels[0];
@@ -350,7 +375,18 @@ namespace nsyskbd
 		if (channel.keysDown.test(usage) == pressed)
 			return;
 		channel.keysDown.set(usage, pressed);
-		ProcessKey(channel, usage, pressed ? KBD_KEY_STATE_DOWN : KBD_KEY_STATE_UP, channel.pendingEvents);
+		uint16 hostUnicode;
+		if (pressed)
+		{
+			hostUnicode = SanitizeHostUnicode(unicode);
+			channel.keyUnicode[usage] = hostUnicode;
+		}
+		else
+		{
+			hostUnicode = channel.keyUnicode[usage];
+			channel.keyUnicode[usage] = 0;
+		}
+		ProcessKey(channel, usage, pressed ? KBD_KEY_STATE_DOWN : KBD_KEY_STATE_UP, hostUnicode, channel.pendingEvents);
 	}
 
 	void ReleaseHostKeys()
@@ -362,7 +398,10 @@ namespace nsyskbd
 		for (uint32 usage = 0; usage < channel.keysDown.size(); usage++)
 		{
 			if (channel.keysDown.test(usage))
-				ProcessKey(channel, (uint8)usage, KBD_KEY_STATE_UP, channel.pendingEvents);
+			{
+				ProcessKey(channel, (uint8)usage, KBD_KEY_STATE_UP, channel.keyUnicode[usage], channel.pendingEvents);
+				channel.keyUnicode[usage] = 0;
+			}
 		}
 		channel.keysDown.reset();
 	}
@@ -405,7 +444,7 @@ namespace nsyskbd
 			else if (connected)
 			{
 				if (channel.repeatHidCode != 0 && coreinit::OSGetTime() >= channel.repeatTime)
-					ProcessKey(channel, channel.repeatHidCode, KBD_KEY_STATE_REPEAT, channel.pendingEvents);
+					ProcessKey(channel, channel.repeatHidCode, KBD_KEY_STATE_REPEAT, channel.repeatUnicode, channel.pendingEvents);
 				events.swap(channel.pendingEvents);
 			}
 			keyCallback = s_keyCallback;
@@ -528,8 +567,6 @@ namespace nsyskbd
 			return KBD_RESULT_SUCCESS;
 		if (country < 0 || country >= KBD_COUNTRY_COUNT)
 			return KBD_RESULT_INVALID_PARAM;
-		if (country != KBD_COUNTRY_US)
-			cemuLog_logOnce(LogType::Placeholder, "KBDSetCountry(): Only the US layout is supported, keys are translated with it instead of country {}", country);
 		std::unique_lock _l(s_mutex);
 		channel->country = country;
 		ResetChannel(*channel);
@@ -605,6 +642,8 @@ namespace nsyskbd
 	{
 		if (country < 0 || country >= KBD_COUNTRY_COUNT)
 			return KBK_INVALID;
+		if (country != KBD_COUNTRY_US)
+			cemuLog_logOnce(LogType::Placeholder, "KBDTranslateHidCode(): Only the US layout is supported, translating with it instead of country {}", country);
 		return TranslateHidCode(hidCode, modState);
 	}
 

@@ -75,7 +75,7 @@ uint32 fix_raw_keycode(uint32 keycode, uint32 raw_flags)
 	return keycode;
 }
 
-uint8 raw_keycode_to_hid_usage(uint32 keycode, uint32 raw_flags)
+uint8 RawKeycodeToHidKey(uint32 keycode, uint32 raw_flags)
 {
 #if BOOST_OS_WINDOWS
 	// raw flags are the lParam of WM_KEYDOWN/WM_KEYUP, which holds the set 1 scancode
@@ -147,6 +147,42 @@ uint8 raw_keycode_to_hid_usage(uint32 keycode, uint32 raw_flags)
 		0x00, 0x6A, 0x49, 0x4A, 0x4B, 0x4C, 0x3D, 0x4D, 0x3B, 0x4E, 0x3A, 0x50, 0x4F, 0x51, 0x52, 0x00, // 0x70
 	};
 	return keycode < std::size(s_virtualKeyToHid) ? s_virtualKeyToHid[keycode] : 0;
+#else
+	return 0;
+#endif
+}
+
+uint32 KeyEventToUnicode(const wxKeyEvent& event)
+{
+#if BOOST_OS_WINDOWS
+	BYTE keyState[256];
+	if (!GetKeyboardState(keyState))
+		return 0;
+	// let nsyskbd handle non-AltGr Ctrl/Alt/Win shortcut combos
+	bool ctrlDown = (keyState[VK_CONTROL] & 0x80) != 0;
+	bool altDown = (keyState[VK_MENU] & 0x80) != 0;
+	bool winDown = (keyState[VK_LWIN] & 0x80) != 0 || (keyState[VK_RWIN] & 0x80) != 0;
+	if (winDown || (ctrlDown != altDown))
+		return 0;
+	uint32 vk = event.GetRawKeyCode();
+	uint32 scancode = (event.GetRawKeyFlags() >> 16) & 0xFF;
+	WCHAR buf[4]{};
+	// flag 0x4 (Win10 1607+) avoids mutating the thread's dead-key state
+	sint32 count = ToUnicodeEx(vk, scancode, keyState, buf, (sint32)std::size(buf), 0x4, GetKeyboardLayout(0));
+	if (count == 1 || count == -1 || (count == 2 && buf[0] == buf[1]))
+		return buf[0];
+	return 0;
+#elif BOOST_OS_LINUX || BOOST_OS_BSD
+	// let nsyskbd handle Ctrl/Alt/Meta shortcut combos (AltGr uses Level3, not AltDown)
+	if (event.ControlDown() || event.AltDown() || event.MetaDown())
+		return 0;
+	return gdk_keyval_to_unicode(event.GetRawKeyCode());
+#elif BOOST_OS_MACOS
+	// on macOS ControlDown() is Command and RawControlDown() is Control. Option acts as AltGr
+	if (event.ControlDown() || event.RawControlDown())
+		return 0;
+	wxChar ch = event.GetUnicodeKey();
+	return ch != WXK_NONE ? (uint32)ch : 0;
 #else
 	return 0;
 #endif

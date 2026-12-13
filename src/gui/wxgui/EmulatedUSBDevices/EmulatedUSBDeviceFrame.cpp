@@ -179,7 +179,7 @@ wxPanel* EmulatedUSBDeviceFrame::AddMouseKeyboardPage(wxNotebook* notebook)
 	description->Wrap(FromDIP(480));
 	panelSizer->Add(description, 0, wxALL, 8);
 
-	m_emulateMouse = new wxCheckBox(panel, wxID_ANY, _("Emulate mouse"));
+	m_emulateMouse = new wxCheckBox(panel, wxID_ANY, _("Emulate USB mouse"));
 	m_emulateMouse->SetValue(GetConfig().emulated_usb_devices.emulate_mouse);
 	m_emulateMouse->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
 		CafeSystem::SetUSBMouseEnabled(m_emulateMouse->IsChecked());
@@ -190,9 +190,9 @@ wxPanel* EmulatedUSBDeviceFrame::AddMouseKeyboardPage(wxNotebook* notebook)
 	});
 	panelSizer->Add(m_emulateMouse, 0, wxEXPAND | wxALL, 2);
 	panelSizer->Add(new wxStaticText(panel, wxID_ANY,
-		_("Once the game uses the USB mouse, click its window to capture it (Windows only).\nSwitch to another window to release it.")), 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
+		_("Once the game uses the USB mouse, click the window to capture it (Windows only).\nSwitch to another window to release it.")), 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
 
-	m_emulateKeyboard = new wxCheckBox(panel, wxID_ANY, _("Emulate keyboard"));
+	m_emulateKeyboard = new wxCheckBox(panel, wxID_ANY, _("Emulate USB keyboard"));
 	m_emulateKeyboard->SetValue(GetConfig().emulated_usb_devices.emulate_keyboard);
 	m_emulateKeyboard->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
 		CafeSystem::SetUSBKeyboardEnabled(m_emulateKeyboard->IsChecked());
@@ -203,7 +203,7 @@ wxPanel* EmulatedUSBDeviceFrame::AddMouseKeyboardPage(wxNotebook* notebook)
 	});
 	panelSizer->Add(m_emulateKeyboard, 0, wxEXPAND | wxALL, 2);
 	panelSizer->Add(new wxStaticText(panel, wxID_ANY,
-		_("Keyboard controls are paused while the game uses the keyboard.\nKeys are translated with the US layout.")), 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
+		_("Keyboard controls are paused while the game uses the keyboard.\nSome keys are translated with the US keyboard layout.")), 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
 	panel->SetSizerAndFit(panelSizer);
 
 	return panel;

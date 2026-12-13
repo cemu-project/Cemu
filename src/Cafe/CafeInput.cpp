@@ -70,12 +70,12 @@ namespace CafeSystem
 		nsyshid::UpdateEmulatedDevices();
 	}
 
-	void NotifyKeyEvent(uint8 hidUsage, bool pressed)
+	void NotifyKeyEvent(uint8 hidUsage, bool pressed, uint32 unicode)
 	{
 		// typed text goes to the software keyboard instead
 		if (pressed && swkbd_hasKeyboardInputHook())
 			return;
-		nsyskbd::SetHostKeyState(hidUsage, pressed);
+		nsyskbd::SetHostKeyState(hidUsage, pressed, unicode);
 	}
 
 	void NotifyTextInput(uint32 codepoint)

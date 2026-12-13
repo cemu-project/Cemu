@@ -491,16 +491,16 @@ int CemuApp::FilterEvent(wxEvent& event)
 	{
 		const auto& key_event = (wxKeyEvent&)event;
 		g_window_info.set_keystate(fix_raw_keycode(key_event.GetRawKeyCode(), key_event.GetRawKeyFlags()), true);
-		const uint8 usage = raw_keycode_to_hid_usage(key_event.GetRawKeyCode(), key_event.GetRawKeyFlags());
+		const uint8 usage = RawKeycodeToHidKey(key_event.GetRawKeyCode(), key_event.GetRawKeyFlags());
 		if (usage != 0 && IsGameWindowEvent(event))
-			CafeSystem::NotifyKeyEvent(usage, true);
+			CafeSystem::NotifyKeyEvent(usage, true, KeyEventToUnicode(key_event));
 	}
 	else if(event.GetEventType() == wxEVT_KEY_UP)
 	{
 		const auto& key_event = (wxKeyEvent&)event;
 		g_window_info.set_keystate(fix_raw_keycode(key_event.GetRawKeyCode(), key_event.GetRawKeyFlags()), false);
 		// releases come from any window since the focus may have moved while the key was held
-		const uint8 usage = raw_keycode_to_hid_usage(key_event.GetRawKeyCode(), key_event.GetRawKeyFlags());
+		const uint8 usage = RawKeycodeToHidKey(key_event.GetRawKeyCode(), key_event.GetRawKeyFlags());
 		if (usage != 0)
 			CafeSystem::NotifyKeyEvent(usage, false);
 	}
