@@ -32,9 +32,13 @@ namespace iosu
 				std::weak_ordering operator<=>(const LastPlayDate& b) const;
 			}last_played;
 			uint32 numMinutesPlayed;
+			uint32 numMinutesActive; // only minutes with controller input (Cemu-only)
 		};
 
 		bool GetStatForGamelist(uint64 titleId, GameListStat& stat);
+
+		// active play time of the running title (lock-free, for the overlay), updated every 15 seconds
+		void GetActivePlayTimeForOverlay(uint32& totalMinutes, uint32& sessionMinutes);
 
 		IOSUModule* GetModule();
 	};

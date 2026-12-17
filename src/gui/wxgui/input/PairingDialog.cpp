@@ -238,6 +238,7 @@ void PairingDialog::WorkerThread()
 	const auto hostId = hci_get_route(nullptr);
 	if (hostId < 0)
 	{
+		cemuLog_log(LogType::InputAPI, "Pairing Dialog: hci_get_route failed: {}", strerror(errno));
 		UpdateCallback(PairingState::NoBluetoothAvailable);
 		return;
 	}
@@ -247,6 +248,8 @@ void PairingDialog::WorkerThread()
 	m_cancelButton->Disable();
 	const auto respCount = hci_inquiry(hostId, 7, 4, LIAC_LAP, &infos, IREQ_CACHE_FLUSH);
 	m_cancelButton->Enable();
+	cemuLog_log(LogType::InputAPI, "Pairing Dialog: hci_inquiry on hci{} returned {} device(s){}", hostId, respCount,
+				respCount < 0 ? fmt::format(" ({})", strerror(errno)) : "");
 	if (respCount <= 0)
 	{
 		UpdateCallback(PairingState::SearchFailed);
@@ -272,6 +275,12 @@ void PairingDialog::WorkerThread()
 								 2000);
 		if (m_threadShouldQuit)
 			return;
+		{
+			const auto& b = addr.b;
+			cemuLog_log(LogType::InputAPI, "Pairing Dialog: device {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} class {:02x}{:02x}{:02x} name '{}'{}",
+						b[5], b[4], b[3], b[2], b[1], b[0], devInfo.dev_class[2], devInfo.dev_class[1], devInfo.dev_class[0],
+						err ? "" : nameBuffer, err ? fmt::format(" name read failed: {}", strerror(errno)) : "");
+		}
 		if (err || !isWiimoteName(nameBuffer))
 			continue;
 

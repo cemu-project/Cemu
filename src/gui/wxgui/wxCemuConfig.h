@@ -13,6 +13,7 @@ namespace DefaultColumnSize
 		version = 60u,
 		dlc = 50u,
 		game_time = 140u,
+		active_time = 140u,
 		game_started = 160u,
 		region = 80u,
 		title_id = 160u
@@ -112,6 +113,7 @@ struct wxCemuConfig
 		uint32 version = DefaultColumnSize::version;
 		uint32 dlc = DefaultColumnSize::dlc;
 		uint32 game_time = DefaultColumnSize::game_time;
+		uint32 active_time = DefaultColumnSize::active_time;
 		uint32 game_started = DefaultColumnSize::game_started;
 		uint32 region = DefaultColumnSize::region;
 		uint32 title_id = 0;
