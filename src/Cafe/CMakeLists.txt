@@ -617,6 +617,25 @@ if(ENABLE_METAL)
     )
 endif()
 
+if(ENABLE_GAMEPAD_RTP)
+  target_sources(CemuCafe PRIVATE
+    HW/Latte/Renderer/GamepadRTPStream/GamepadRTPStream.cpp
+    HW/Latte/Renderer/GamepadRTPStream/GamepadRTPStream.h
+    HW/Latte/Renderer/GamepadRTPStream/Platform.h
+  )
+
+  if(APPLE)
+    target_sources(CemuCafe PRIVATE
+      HW/Latte/Renderer/GamepadRTPStream/Platform/macOS.mm
+    )
+    target_link_libraries(CemuCafe PRIVATE
+      "-framework CoreMedia"
+      "-framework CoreVideo"
+      "-framework VideoToolbox"
+    )
+  endif()
+endif()
+
 if(CEMU_ARCHITECTURE MATCHES "(aarch64)|(AARCH64)|(arm64)|(ARM64)")
   target_sources(CemuCafe PRIVATE
     HW/Espresso/Recompiler/BackendAArch64/BackendAArch64.cpp
