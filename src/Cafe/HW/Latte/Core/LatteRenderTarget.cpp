@@ -373,15 +373,15 @@ uint8 LatteMRT::GetActiveColorBufferMask(const LatteDecompilerShader* pixelShade
 	{
 		if( (colorBufferMask&(1<<i)) == 0 )
 			continue;
-		if (regView[mmCB_COLOR0_BASE + i] == MPTR_NULL) [[unlikely]]
+		// also check for zero format since it disables color writes
+		uint32 regColorInfo = regView[mmCB_COLOR0_INFO + i];
+		if (regView[mmCB_COLOR0_BASE + i] == MPTR_NULL || ((regColorInfo >> 2) & 0x3F) == 0) [[unlikely]]
 		{
 			colorBufferMask &= ~(1 << i);
 			continue;
 		}
 		// get width/height
 		uint32 regColorSize = regView[mmCB_COLOR0_SIZE + i];
-		uint32 regColorInfo = regView[mmCB_COLOR0_INFO + i];
-		// decode color buffer reg info
 		uint32 colorBufferPitch = (((regColorSize >> 0) & 0x3FF) + 1);
 		colorBufferPitch <<= 3;
 		uint32 pitchHeight = (((regColorSize >> 10) & 0xFFFFF) + 1);
