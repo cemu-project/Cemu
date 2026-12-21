@@ -18,3 +18,8 @@ find_package_handle_standard_args(libusb
         libusb_FOUND
         VERSION_VAR libusb_VERSION
 )
+set(LibUSB_FOUND ${libusb_FOUND})
+if(libusb_FOUND AND NOT TARGET LibUSB::LibUSB AND TARGET libusb::libusb)
+    add_library(LibUSB::LibUSB INTERFACE IMPORTED)
+    target_link_libraries(LibUSB::LibUSB INTERFACE libusb::libusb)
+endif()
