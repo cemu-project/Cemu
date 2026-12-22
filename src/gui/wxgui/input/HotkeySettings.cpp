@@ -209,6 +209,9 @@ void HotkeySettings::Init(MainWindow* mainWindowFrame)
 			 // pause before first frame could freeze gamepad window
 			 else if (LatteGPUState.frameCounter > 0)
 				 coreinit::OSSchedulerPause();
+			 else
+				 return;
+			 WindowSystem::UpdateWindowTitles(false, false, 0.0);
 		 }},
 		{&s_cfgHotkeys.exitApplication, [](void) {
 			auto closeEvent = new wxCloseEvent{wxEVT_CLOSE_WINDOW, s_mainWindow->GetId()};
