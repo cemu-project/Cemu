@@ -80,6 +80,12 @@ void EmulatedController::update()
 			}
 		}
 	}
+
+	if (paused)
+	{
+		for (const auto& controller : m_controllers)
+			controller->update_state();
+	}
 }
 
 void EmulatedController::controllers_update_states()
