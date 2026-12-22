@@ -126,6 +126,7 @@ struct wxCemuConfig
 		sHotkeyCfg exitFullscreen;
 		sHotkeyCfg takeScreenshot;
 		sHotkeyCfg toggleFastForward;
+		sHotkeyCfg pauseEmulation;
 		sHotkeyCfg exitApplication;
 #ifdef CEMU_DEBUG_ASSERT
 		sHotkeyCfg endEmulation;
