@@ -87,7 +87,10 @@ void WiimoteControllerProvider::RefreshControllers()
 	{
 		const auto writeable = device->write_data({kStatusRequest, 0x00});
         if (!writeable)
+        {
+            cemuLog_log(LogType::InputAPI, "Wiimote: status request write failed, device skipped");
             continue;
+        }
 
 		bool isDuplicate = false;
 		ssize_t lowestReplaceableIndex = -1;
@@ -239,6 +242,7 @@ void WiimoteControllerProvider::reader_thread()
 			const auto read_data = wiimote.device->read_data();
 			if (!read_data)
 			{
+				cemuLog_log(LogType::InputAPI, "Wiimote {}: read failed, dropping device", index);
 				wiimote.device.reset();
 				continue;
 			}
@@ -259,7 +263,7 @@ void WiimoteControllerProvider::reader_thread()
 			{
 			case kStatus:
 				{
-                    cemuLog_logDebug(LogType::Force,"WiimoteControllerProvider::read_thread: kStatus");
+                    cemuLog_log(LogType::InputAPI, "WiimoteControllerProvider::read_thread: kStatus");
 					new_state.buttons = (*(uint16*)data) & (~0x60E0);
 					data += 2;
 					new_state.flags = *data;
@@ -277,7 +281,7 @@ void WiimoteControllerProvider::reader_thread()
 
 					if (HAS_FLAG(new_state.flags, kExtensionConnected))
 					{
-                        cemuLog_logDebug(LogType::Force,"Extension flag is set");
+                        cemuLog_log(LogType::InputAPI, "Extension flag is set");
 						if(new_state.m_extension.index() == 0)
 							request_extension(index);
 					}
@@ -291,7 +295,7 @@ void WiimoteControllerProvider::reader_thread()
 				break;
 			case kRead:
 				{
-                    cemuLog_logDebug(LogType::Force,"WiimoteControllerProvider::read_thread: kRead");
+                    cemuLog_log(LogType::InputAPI, "WiimoteControllerProvider::read_thread: kRead");
 					new_state.buttons = (*(uint16*)data) & (~0x60E0);
 					data += 2;
 					const uint8 error_flag = *data & 0xF, size = (*data >> 4) + 1;
@@ -301,7 +305,7 @@ void WiimoteControllerProvider::reader_thread()
 					{
 
 						// 7 means that wiimote is already enabled or not available
-                        cemuLog_logDebug(LogType::Force,"Received error on data read {:#x}", error_flag);
+                        cemuLog_log(LogType::InputAPI, "Received error on data read {:#x}", error_flag);
 						continue;
 					}
 
@@ -309,7 +313,7 @@ void WiimoteControllerProvider::reader_thread()
 					data += 2;
 					if (address == (kRegisterCalibration & 0xFFFF))
 					{
-                        cemuLog_logDebug(LogType::Force,"Calibration received");
+                        cemuLog_log(LogType::InputAPI, "Calibration received");
 
 						cemu_assert(size == 8);
 
@@ -342,7 +346,7 @@ void WiimoteControllerProvider::reader_thread()
 					{
 						if (size == 0xf)
 						{
-							cemuLog_logDebug(LogType::Force,"Extension type received but no extension connected");
+							cemuLog_log(LogType::InputAPI, "Extension type received but no extension connected");
 							continue;
 						}
 
@@ -354,41 +358,41 @@ void WiimoteControllerProvider::reader_thread()
 						switch (be_type.value())
 						{
 						case kExtensionNunchuck:
-                            cemuLog_logDebug(LogType::Force,"Extension Type Received: Nunchuck");
+                            cemuLog_log(LogType::InputAPI, "Extension Type Received: Nunchuck");
 							new_state.m_extension = NunchuckData{};
 							break;
 						case kExtensionClassic:
-                            cemuLog_logDebug(LogType::Force,"Extension Type Received: Classic");
+                            cemuLog_log(LogType::InputAPI, "Extension Type Received: Classic");
 							new_state.m_extension = ClassicData{};
 							break;
 						case kExtensionClassicPro:
-                            cemuLog_logDebug(LogType::Force,"Extension Type Received: Classic Pro");
+                            cemuLog_log(LogType::InputAPI, "Extension Type Received: Classic Pro");
 							new_state.m_extension = ClassicData{};
                             break;
 						case kExtensionGuitar:
-                            cemuLog_logDebug(LogType::Force,"Extension Type Received: Guitar");
+                            cemuLog_log(LogType::InputAPI, "Extension Type Received: Guitar");
                             break;
 						case kExtensionDrums:
-                            cemuLog_logDebug(LogType::Force,"Extension Type Received: Drums");
+                            cemuLog_log(LogType::InputAPI, "Extension Type Received: Drums");
                             break;
 						case kExtensionBalanceBoard:
-                            cemuLog_logDebug(LogType::Force,"Extension Type Received: Balance Board");
+                            cemuLog_log(LogType::InputAPI, "Extension Type Received: Balance Board");
                             break;
 						case kExtensionMotionPlus:
-                            cemuLog_logDebug(LogType::Force,"Extension Type Received: MotionPlus");
+                            cemuLog_log(LogType::InputAPI, "Extension Type Received: MotionPlus");
 							set_motion_plus(index, true);
 							new_state.m_motion_plus = MotionPlusData{};
 							break;
 						case kExtensionPartialyInserted:
-                            cemuLog_logDebug(LogType::Force,"Extension only partially inserted");
+                            cemuLog_log(LogType::InputAPI, "Extension only partially inserted");
 							new_state.m_extension = {};
 							request_status(index);
 							break;
 						case kExtensionMotionPlusInactive:
-                            cemuLog_logDebug(LogType::Force,"Extension Type Received: Inactive MotionPlus");
+                            cemuLog_log(LogType::InputAPI, "Extension Type Received: Inactive MotionPlus");
 							break;
 						default:
-                            cemuLog_logDebug(LogType::Force,"Unknown extension: {:#x}", be_type.value());
+                            cemuLog_log(LogType::InputAPI, "Unknown extension: {:#x}", be_type.value());
                             new_state.m_extension = {};
 							break;
 						}
@@ -399,7 +403,7 @@ void WiimoteControllerProvider::reader_thread()
 					else if (address == (kRegisterExtensionCalibration & 0xFFFF))
 					{
 						cemu_assert(size == 0x10);
-                        cemuLog_logDebug(LogType::Force,"Extension calibration received");
+                        cemuLog_log(LogType::InputAPI, "Extension calibration received");
 						std::visit(
 							overloaded
 							{
@@ -415,7 +419,7 @@ void WiimoteControllerProvider::reader_thread()
 									std::array<uint8, 14> zero{};
 									if (memcmp(zero.data(), data, zero.size()) == 0)
 									{
-                                        cemuLog_logDebug(LogType::Force,"Extension calibration data is zero");
+                                        cemuLog_log(LogType::InputAPI, "Extension calibration data is zero");
 										return;
 									}
 
@@ -448,7 +452,7 @@ void WiimoteControllerProvider::reader_thread()
 					}
 					else
 					{
-                        cemuLog_logDebug(LogType::Force,"Unhandled read data received");
+                        cemuLog_log(LogType::InputAPI, "Unhandled read data received");
                         continue;
 					}
 
@@ -462,7 +466,7 @@ void WiimoteControllerProvider::reader_thread()
                     const auto report_id = *data++;
                     const auto error = *data++;
                     if (error)
-                        cemuLog_logDebug(LogType::Force, "Error {:#x} from output report {:#x}", error, report_id);
+                        cemuLog_log(LogType::InputAPI, "Error {:#x} from output report {:#x}", error, report_id);
                     break;
                 }
 			case kDataCore:
@@ -689,7 +693,7 @@ void WiimoteControllerProvider::reader_thread()
 					break;
 				}
 			default:
-                cemuLog_logDebug(LogType::Force,"unhandled input packet id {} for wiimote {}", id, index);
+                cemuLog_log(LogType::InputAPI, "unhandled input packet id {} for wiimote {}", id, index);
 			}
 
 			// update motion data
@@ -1056,7 +1060,7 @@ void WiimoteControllerProvider::update_report_type(size_t index)
 	else
 		report_type = kDataCore;
 
-    cemuLog_logDebug(LogType::Force,"Setting report type to {}", report_type);
+    cemuLog_log(LogType::InputAPI, "Setting report type to {}", report_type);
 	send_packet(index, {kType, 0x04, report_type});
 
 	state.ir_camera.mode = set_ir_camera(index, true);

@@ -166,6 +166,7 @@ wxGameList::wxGameList(wxWindow* parent, wxWindowID id)
 	InsertColumn(ColumnGameStarted, _("Last played"), wxLIST_FORMAT_LEFT, config.column_width.game_started);
 	InsertColumn(ColumnRegion, _("Region"), wxLIST_FORMAT_LEFT, config.column_width.region);
     InsertColumn(ColumnTitleID, _("Title ID"), wxLIST_FORMAT_LEFT, config.column_width.title_id);
+	InsertColumn(ColumnActiveTime, _("Actively played"), wxLIST_FORMAT_LEFT, config.column_width.active_time);
 
 	m_tooltip_window = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxNO_BORDER);
 	auto* tooltip_sizer = new wxBoxSizer(wxVERTICAL);
@@ -323,6 +324,8 @@ int wxGameList::GetColumnDefaultWidth(int column)
 		return DefaultColumnSize::region;
     case ColumnTitleID:
         return DefaultColumnSize::title_id;
+	case ColumnActiveTime:
+		return DefaultColumnSize::active_time;
 	default:
 		return 80;
 	}
@@ -501,6 +504,14 @@ std::weak_ordering wxGameList::SortComparator(uint64 titleId1, uint64 titleId2, 
 		return playTimeStat.numMinutesPlayed;
 	};
 
+	auto titleActiveMinutes = [](uint64_t id)
+	{
+		iosu::pdm::GameListStat playTimeStat;
+		if (!iosu::pdm::GetStatForGamelist(id, playTimeStat))
+			return 0u;
+		return playTimeStat.numMinutesActive;
+	};
+
 	auto titleRegion = [](uint64_t id)
 	{
 		return CafeTitleList::GetGameInfo(id).GetRegion();
@@ -521,6 +532,8 @@ std::weak_ordering wxGameList::SortComparator(uint64 titleId1, uint64 titleId2, 
 		return titleLastPlayed(titleId1).last_played <=> titleLastPlayed(titleId2).last_played;
 	case ColumnGameTime:
 		return titlePlayMinutes(titleId1) <=> titlePlayMinutes(titleId2);
+	case ColumnActiveTime:
+		return titleActiveMinutes(titleId1) <=> titleActiveMinutes(titleId2);
 	case ColumnRegion:
 		return titleRegion(titleId1) <=> titleRegion(titleId2);
 	case ColumnTitleID:
@@ -554,6 +567,7 @@ void wxGameList::SortEntries(int column)
 	{
 	case ColumnName:
 	case ColumnGameTime:
+	case ColumnActiveTime:
 	case ColumnGameStarted:
 	case ColumnRegion:
 	case ColumnTitleID:
@@ -876,6 +890,7 @@ void wxGameList::OnColumnRightClick(wxListEvent& event)
 		ShowVersion,
 		ShowDlc,
 		ShowGameTime,
+		ShowActiveTime,
 		ShowLastPlayed,
 		ShowRegion,
         ShowTitleId
@@ -893,6 +908,7 @@ void wxGameList::OnColumnRightClick(wxListEvent& event)
 	menu.AppendCheckItem(ShowVersion, _("Show &version"))->Check(GetColumnWidth(ColumnVersion) > 0);
 	menu.AppendCheckItem(ShowDlc, _("Show &dlc"))->Check(GetColumnWidth(ColumnDLC) > 0);
 	menu.AppendCheckItem(ShowGameTime, _("Show &game time"))->Check(GetColumnWidth(ColumnGameTime) > 0);
+	menu.AppendCheckItem(ShowActiveTime, _("Show &actively played"))->Check(GetColumnWidth(ColumnActiveTime) > 0);
 	menu.AppendCheckItem(ShowLastPlayed, _("Show &last played"))->Check(GetColumnWidth(ColumnGameStarted) > 0);
 	menu.AppendCheckItem(ShowRegion, _("Show &region"))->Check(GetColumnWidth(ColumnRegion) > 0);
     menu.AppendCheckItem(ShowTitleId, _("Show &title ID"))->Check(GetColumnWidth(ColumnTitleID) > 0);
@@ -922,6 +938,9 @@ void wxGameList::OnColumnRightClick(wxListEvent& event)
 			case ShowGameTime:
 				config.column_width.game_time = menu->IsChecked(ShowGameTime) ? DefaultColumnSize::game_time : 0;
 				break;
+			case ShowActiveTime:
+				config.column_width.active_time = menu->IsChecked(ShowActiveTime) ? DefaultColumnSize::active_time : 0;
+				break;
 			case ShowLastPlayed:
 				config.column_width.game_started = menu->IsChecked(ShowLastPlayed) ? DefaultColumnSize::game_started : 0;
 				break;
@@ -948,6 +967,9 @@ void wxGameList::OnColumnRightClick(wxListEvent& event)
 					break;
 				case ColumnGameTime:
 					config.column_width.game_time = DefaultColumnSize::game_time;
+					break;
+				case ColumnActiveTime:
+					config.column_width.active_time = DefaultColumnSize::active_time;
 					break;
 				case ColumnGameStarted:
 					config.column_width.game_started = DefaultColumnSize::game_started;
@@ -1000,6 +1022,7 @@ void wxGameList::ApplyGameListColumnWidths()
 	SetColumnWidth(ColumnGameStarted, config.column_width.game_started);
 	SetColumnWidth(ColumnRegion, config.column_width.region);
     SetColumnWidth(ColumnTitleID, config.column_width.title_id);
+	SetColumnWidth(ColumnActiveTime, config.column_width.active_time);
 
 	AdjustLastColumnWidth();
 }
@@ -1055,6 +1078,9 @@ void wxGameList::OnColumnResize(wxListEvent& event)
 		break;
 	case ColumnGameTime:
 		config.column_width.game_time = width;
+		break;
+	case ColumnActiveTime:
+		config.column_width.active_time = width;
 		break;
 	case ColumnGameStarted:
 		config.column_width.game_started = width;
@@ -1161,20 +1187,20 @@ void wxGameList::OnTimerBulkAddEntriesToGameList(wxTimerEvent& event)
 				iosu::pdm::GameListStat playTimeStat;
 				if (iosu::pdm::GetStatForGamelist(baseTitleId, playTimeStat))
 				{
-					// time played
-					uint32 minutesPlayed = playTimeStat.numMinutesPlayed;
-					if (minutesPlayed == 0)
-						SetItem(index, ColumnGameTime, wxEmptyString);
-					else if (minutesPlayed < 60)
-						SetItem(index, ColumnGameTime, formatWxString(wxPLURAL("{} minute", "{} minutes", minutesPlayed), minutesPlayed));
-					else
+					auto formatMinutes = [](uint32 minutesPlayed) -> wxString
 					{
+						if (minutesPlayed == 0)
+							return wxEmptyString;
+						if (minutesPlayed < 60)
+							return formatWxString(wxPLURAL("{} minute", "{} minutes", minutesPlayed), minutesPlayed);
 						uint32 hours = minutesPlayed / 60;
 						uint32 minutes = minutesPlayed % 60;
 						wxString hoursText = formatWxString(wxPLURAL("{} hour", "{} hours", hours), hours);
 						wxString minutesText = formatWxString(wxPLURAL("{} minute", "{} minutes", minutes), minutes);
-						SetItem(index, ColumnGameTime, hoursText + " " + minutesText);
-					}
+						return hoursText + " " + minutesText;
+					};
+					SetItem(index, ColumnGameTime, formatMinutes(playTimeStat.numMinutesPlayed));
+					SetItem(index, ColumnActiveTime, formatMinutes(playTimeStat.numMinutesActive));
 
 					// last played
 					if (playTimeStat.last_played.year != 0)
@@ -1188,6 +1214,7 @@ void wxGameList::OnTimerBulkAddEntriesToGameList(wxTimerEvent& event)
 				else
 				{
 					SetItem(index, ColumnGameTime, wxEmptyString);
+					SetItem(index, ColumnActiveTime, wxEmptyString);
 					SetItem(index, ColumnGameStarted, _("never"));
 				}
 			}

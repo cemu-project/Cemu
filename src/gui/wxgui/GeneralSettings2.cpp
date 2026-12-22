@@ -789,6 +789,10 @@ wxPanel* GeneralSettings2::AddOverlayPage(wxNotebook* notebook)
 
 			settings2_row->Add(m_overlay_vram, 0, wxALL, 5);
 
+			m_overlay_active_playtime = new wxCheckBox(box, wxID_ANY, _("Active play time"));
+			m_overlay_active_playtime->SetToolTip(_("Time played with controller input (idle over 1 minute is not counted), total and this session"));
+			settings2_row->Add(m_overlay_active_playtime, 0, wxALL, 5);
+
 			m_overlay_debug = new wxCheckBox(box, wxID_ANY, _("Debug"));
 			m_overlay_debug->SetToolTip(_("Displays internal debug information (Vulkan only)"));
 			settings2_row->Add(m_overlay_debug, 0, wxALL, 5);
@@ -1279,6 +1283,7 @@ void GeneralSettings2::StoreConfig()
 	config.overlay.cpu_per_core_usage = m_overlay_cpu_per_core->GetValue();
 	config.overlay.ram_usage = m_overlay_ram->GetValue();
 	config.overlay.vram_usage = m_overlay_vram->GetValue();
+	config.overlay.active_playtime = m_overlay_active_playtime->GetValue();
 	config.overlay.debug = m_overlay_debug->GetValue();
 
 	config.notification.position = (ScreenPosition)m_notification_position->GetSelection(); wxASSERT((int)config.notification.position <= (int)ScreenPosition::kBottomRight);
@@ -1962,6 +1967,7 @@ void GeneralSettings2::ApplyConfig()
 	m_overlay_cpu_per_core->SetValue(config.overlay.cpu_per_core_usage);
 	m_overlay_ram->SetValue(config.overlay.ram_usage);
 	m_overlay_vram->SetValue(config.overlay.vram_usage);
+	m_overlay_active_playtime->SetValue(config.overlay.active_playtime);
 	m_overlay_debug->SetValue(config.overlay.debug);
 
 	wxASSERT((uint32)config.notification.position < m_notification_position->GetCount());

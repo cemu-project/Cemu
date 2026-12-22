@@ -77,6 +77,7 @@ private:
 		ColumnGameStarted,
 		ColumnRegion,
         ColumnTitleID,
+		ColumnActiveTime, // appended so saved column orders keep their indices
         //ColumnFavorite,
 		ColumnCounts,
 	};

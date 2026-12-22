@@ -16,6 +16,9 @@ static bool AttemptConnect(int sockFd, const sockaddr_l2& addr)
 					   sizeof(sockaddr_l2));
 	if (res == 0)
 		return true;
+	const auto& b = addr.l2_bdaddr.b;
+	cemuLog_log(LogType::InputAPI, "L2CAP connect psm {:#x} to {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} failed: {}, retrying",
+				btohs(addr.l2_psm), b[5], b[4], b[3], b[2], b[1], b[0], strerror(errno));
 	return connect(sockFd, reinterpret_cast<const sockaddr*>(&addr),
 				   sizeof(sockaddr_l2)) == 0;
 }
@@ -35,7 +38,7 @@ L2CapWiimote::~L2CapWiimote()
 	close(m_dataFd);
 	close(m_controlFd);
 	const auto& b = m_addr.b;
-	cemuLog_logDebug(LogType::Force, "Wiimote at {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} disconnected", b[5], b[4], b[3], b[2], b[1], b[0]);
+	cemuLog_log(LogType::InputAPI, "Wiimote at {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} disconnected", b[5], b[4], b[3], b[2], b[1], b[0]);
 
 	// Re-add to candidate vec
 	s_addressMutex.lock();
@@ -67,7 +70,7 @@ std::vector<WiimoteDevicePtr> L2CapWiimote::get_devices()
 		auto controlFd = socket(PF_BLUETOOTH, SOCK_SEQPACKET, BTPROTO_L2CAP);
 		if (controlFd < 0)
 		{
-			cemuLog_logDebug(LogType::Force, "Failed to open control socket: {}", strerror(errno));
+			cemuLog_log(LogType::InputAPI, "Failed to open control socket: {}", strerror(errno));
 			continue;
 		}
 
@@ -79,7 +82,7 @@ std::vector<WiimoteDevicePtr> L2CapWiimote::get_devices()
 		if (!AttemptConnect(controlFd, controlAddr) || !AttemptSetNonBlock(controlFd))
 		{
 			const auto& b = addr.b;
-			cemuLog_logDebug(LogType::Force, "Failed to connect control socket to '{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}': {}",
+			cemuLog_log(LogType::InputAPI, "Failed to connect control socket to '{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}': {}",
 							 b[5], b[4], b[3], b[2], b[1], b[0], strerror(errno));
 			close(controlFd);
 			continue;
@@ -89,7 +92,7 @@ std::vector<WiimoteDevicePtr> L2CapWiimote::get_devices()
 		auto dataFd = socket(PF_BLUETOOTH, SOCK_SEQPACKET, BTPROTO_L2CAP);
 		if (dataFd < 0)
 		{
-			cemuLog_logDebug(LogType::Force, "Failed to open data socket: {}", strerror(errno));
+			cemuLog_log(LogType::InputAPI, "Failed to open data socket: {}", strerror(errno));
 			close(controlFd);
 			continue;
 		}
@@ -101,11 +104,15 @@ std::vector<WiimoteDevicePtr> L2CapWiimote::get_devices()
 		if (!AttemptConnect(dataFd, dataAddr) || !AttemptSetNonBlock(dataFd))
 		{
 			const auto& b = addr.b;
-			cemuLog_logDebug(LogType::Force, "Failed to connect data socket to '{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}': {}",
+			cemuLog_log(LogType::InputAPI, "Failed to connect data socket to '{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}': {}",
 							 b[5], b[4], b[3], b[2], b[1], b[0], strerror(errno));
 			close(dataFd);
 			close(controlFd);
 			continue;
+		}
+		{
+			const auto& b = addr.b;
+			cemuLog_log(LogType::InputAPI, "Wiimote at {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} connected via L2CAP", b[5], b[4], b[3], b[2], b[1], b[0]);
 		}
 		outDevices.emplace_back(std::make_shared<L2CapWiimote>(controlFd, dataFd, addr));
 
