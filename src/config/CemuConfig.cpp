@@ -284,6 +284,7 @@ XMLConfigParser CemuConfig::Load(XMLConfigParser& parser)
 	dsu_client.host = dsuc.get_attribute("host", dsu_client.host);
 	dsu_client.port = dsuc.get_attribute("port", dsu_client.port);
 
+
 	// emulatedusbdevices
 	auto usbdevices = parser.get("EmulatedUsbDevices");
 	emulated_usb_devices.emulate_skylander_portal = usbdevices.get("EmulateSkylanderPortal", emulated_usb_devices.emulate_skylander_portal);
@@ -291,6 +292,10 @@ XMLConfigParser CemuConfig::Load(XMLConfigParser& parser)
 	emulated_usb_devices.emulate_dimensions_toypad = usbdevices.get("EmulateDimensionsToypad", emulated_usb_devices.emulate_dimensions_toypad);
 	emulated_usb_devices.emulate_keyboard = usbdevices.get("EmulateKeyboard", emulated_usb_devices.emulate_keyboard);
 	emulated_usb_devices.emulate_mouse = usbdevices.get("EmulateMouse", emulated_usb_devices.emulate_mouse);
+
+
+	auto camera = parser.get("Camera");
+	camera_id = camera.get("DeviceId", "");
 
 	return parser;
 }
@@ -458,6 +463,9 @@ XMLConfigParser CemuConfig::Save(XMLConfigParser& parser)
 	usbdevices.set("EmulateDimensionsToypad", emulated_usb_devices.emulate_dimensions_toypad.GetValue());
 	usbdevices.set("EmulateKeyboard", emulated_usb_devices.emulate_keyboard.GetValue());
 	usbdevices.set("EmulateMouse", emulated_usb_devices.emulate_mouse.GetValue());
+
+	auto camera = config.set("Camera");
+	camera.set("DeviceId", camera_id.GetValue());
 
 	return config;
 }
