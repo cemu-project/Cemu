@@ -162,6 +162,8 @@ void LatteTiming_HandleTimedVsync()
 	uint64 currentTimer = HighResolutionTimer::now().getTick();
 	if( currentTimer >= LatteGPUState.timer_nextVSync )
 	{
+		if (coreinit::OSIsSchedulerPaused())
+			LatteRenderTarget_RedrawLastFrame();
 		if(!LatteTiming_IsUsingHostDrivenVSync())
 			LatteTiming_signalVsync();
 		// even if vsync is delegated to the host device, we still use this virtual vsync timer to check finished states

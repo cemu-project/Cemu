@@ -1002,6 +1002,7 @@ void LatteRenderTarget_copyToBackbuffer(LatteTextureView* textureView, bool isPa
 void LatteRenderTarget_itHLECopyColorBufferToScanBuffer(MPTR colorBufferPtr, uint32 colorBufferWidth, uint32 colorBufferHeight, uint32 colorBufferSliceIndex, uint32 colorBufferFormat, uint32 colorBufferPitch, Latte::E_HWTILEMODE colorBufferTilemode, uint32 colorBufferSwizzle, uint32 renderTarget)
 {
 	cemu_assert_debug(colorBufferSliceIndex == 0); // todo - support for non-zero slice
+	LatteGPUState.lastScanBufferCopy[(renderTarget & RENDER_TARGET_TV) ? 0 : 1] = {true, colorBufferPtr, colorBufferWidth, colorBufferHeight, colorBufferSliceIndex, colorBufferFormat, colorBufferPitch, colorBufferTilemode, colorBufferSwizzle, renderTarget};
 	LatteTextureView* texView = LatteTC_GetTextureSliceViewOrTryCreate(colorBufferPtr, MPTR_NULL, (Latte::E_GX2SURFFMT)colorBufferFormat, colorBufferTilemode, colorBufferWidth, colorBufferHeight, 1, colorBufferPitch, colorBufferSwizzle, 0, 0, true);
 	if (!texView)
 	{
@@ -1038,6 +1039,18 @@ void LatteRenderTarget_itHLECopyColorBufferToScanBuffer(MPTR colorBufferPtr, uin
 		LatteRenderTarget_copyToBackbuffer(texView, true);
 	if (((renderTarget & RENDER_TARGET_TV) && !showDRC) || ((renderTarget & RENDER_TARGET_DRC) && showDRC))
 		LatteRenderTarget_copyToBackbuffer(texView, false);
+}
+
+void LatteRenderTarget_RedrawLastFrame()
+{
+	if (!LatteGPUState.lastScanBufferCopy[0].valid && !LatteGPUState.lastScanBufferCopy[1].valid)
+		return;
+	for (auto copy : LatteGPUState.lastScanBufferCopy)
+	{
+		if (copy.valid)
+			LatteRenderTarget_itHLECopyColorBufferToScanBuffer(copy.colorBufferPtr, copy.width, copy.height, copy.sliceIndex, copy.format, copy.pitch, copy.tilemode, copy.swizzle, copy.renderTarget);
+	}
+	g_renderer->SwapBuffers(true, true);
 }
 
 
