@@ -7,6 +7,7 @@
 #include "input/InputManager.h"
 #include "Cafe/HW/Latte/Core/Latte.h"
 #include "Cafe/CafeSystem.h"
+#include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
 
 enum ControllerVPADMapping2 : uint32
 {
@@ -150,7 +151,7 @@ void VPADController::update()
 {
 	EmulatedController::update();
 
-	if (!CafeSystem::IsTitleRunning())
+	if (!CafeSystem::IsTitleRunning() || coreinit::OSIsSchedulerPaused())
 		return;
 
 	std::unique_lock lock(m_rumble_mutex);

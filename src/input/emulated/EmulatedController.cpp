@@ -1,6 +1,7 @@
 #include "input/emulated/EmulatedController.h"
 
 #include "input/api/Controller.h"
+#include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
 
 #if HAS_WIIMOTE
 #include "input/api/Wiimote/NativeWiimoteController.h"
@@ -63,6 +64,22 @@ void EmulatedController::update()
 	{
 		controller->update();
 	}
+
+	const bool paused = coreinit::OSIsSchedulerPaused();
+	if (paused != m_rumblePaused)
+	{
+		m_rumblePaused = paused;
+		if (m_rumble)
+		{
+			for (const auto& controller : m_controllers)
+			{
+				if (paused)
+					controller->stop_rumble();
+				else
+					controller->start_rumble();
+			}
+		}
+	}
 }
 
 void EmulatedController::controllers_update_states()
@@ -77,6 +94,8 @@ void EmulatedController::controllers_update_states()
 void EmulatedController::start_rumble()
 {
 	m_rumble = true;
+	if (coreinit::OSIsSchedulerPaused())
+		return;
 	std::shared_lock lock(m_mutex);
 	for (const auto& controller : m_controllers)
 	{
