@@ -1476,6 +1476,7 @@ namespace coreinit
 		while (sint32 busyCores = sBusyCoreCount.load())
 			sBusyCoreCount.wait(busyCores);
 		PPCTimer_Pause();
+		snd_core::AXOut_updateDevicePlayState(false);
 	}
 
 	void OSSchedulerResume()
