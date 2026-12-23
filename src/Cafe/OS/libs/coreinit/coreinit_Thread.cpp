@@ -1402,6 +1402,7 @@ namespace coreinit
 
 	void __OSSchedulerResume()
 	{
+		PPCTimer_Resume();
 		sSchedulerPaused.store(false);
 		sSchedulerPaused.notify_all();
 	}
@@ -1474,6 +1475,7 @@ namespace coreinit
 		sSchedulerPaused.store(true);
 		while (sint32 busyCores = sBusyCoreCount.load())
 			sBusyCoreCount.wait(busyCores);
+		PPCTimer_Pause();
 	}
 
 	void OSSchedulerResume()
