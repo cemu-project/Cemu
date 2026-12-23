@@ -621,6 +621,9 @@ namespace coreinit
 	void OSSchedulerBegin(sint32 numCPUEmulationThreads);
 	void OSSchedulerEnd();
 	bool OSIsSchedulerActive();
+	void OSSchedulerPause();
+	void OSSchedulerResume();
+	bool OSIsSchedulerPaused();
 
 	// thread list access (Cemu)
 	std::span<OSThread_t*> OSLockActiveThreadList();
