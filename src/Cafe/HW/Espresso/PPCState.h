@@ -213,6 +213,7 @@ void PPCTimer_Resume();
 
 uint64 PPCTimer_microsecondsToTsc(uint64 us);
 uint64 PPCTimer_tscToMicroseconds(uint64 us);
+uint64 PPCTimer_TscToNanoseconds(uint64 tsc);
 uint64 PPCTimer_getRawTsc();
 
 void PPCTimer_start();

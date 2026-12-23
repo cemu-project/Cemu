@@ -18,6 +18,7 @@ constexpr uint64 kTscPausedBit = 1ull << 63;
 struct alignas(128) TimerState
 {
 	std::atomic<uint64> offsetOrPausedTsc{0};
+	uint64 tscToNanosecondsMul{0};
 };
 static TimerState s_tscState;
 
@@ -106,7 +107,10 @@ uint64 PPCTimer_estimateRDTSCFrequency()
 
 int PPCTimer_initThread()
 {
-	_rdtscFrequency = PPCTimer_estimateRDTSCFrequency();
+	const uint64 frequency = PPCTimer_estimateRDTSCFrequency();
+	// nanoseconds per tick (Q32.32)
+	s_tscState.tscToNanosecondsMul = (1000000000ull << 32) / frequency;
+	_rdtscFrequency = frequency;
 	return 0;
 }
 
@@ -144,6 +148,13 @@ uint64 PPCTimer_tscToMicroseconds(uint64 us)
 	const uint64 microseconds = _udiv128(r.high, r.low, _rdtscFrequency, &remainder);
 
 	return microseconds;
+}
+
+uint64 PPCTimer_TscToNanoseconds(uint64 tsc)
+{
+	uint64 high;
+	const uint64 low = _umul128(tsc, s_tscState.tscToNanosecondsMul, &high);
+	return (high << 32) | (low >> 32);
 }
 
 bool PPCTimer_isReady()

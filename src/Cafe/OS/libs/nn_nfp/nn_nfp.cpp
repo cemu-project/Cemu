@@ -5,6 +5,7 @@
 #include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
 #include "Common/FileStream.h"
 #include "Cafe/CafeSystem.h"
+#include "Cafe/HostTime.h"
 
 std::recursive_mutex g_nfpMutex;
 
@@ -182,7 +183,7 @@ struct
 	bool hasActiveAmiibo;
 	fs::path amiiboPath;
 	bool hasInvalidHMAC;
-	uint32 amiiboTouchTime;
+	std::chrono::steady_clock::time_point amiiboTouchTime;
 	AmiiboRawNFCData amiiboNFCData; // raw data
 	AmiiboInternal amiiboInternal; // decrypted internal format
 	AmiiboProcessedData amiiboProcessedData;
@@ -843,7 +844,7 @@ bool nnNfp_touchNfcTagFromFile(const fs::path& filePath, uint32* nfcError)
 		MEMPTR<coreinit::OSEvent> osEvent(nfp_data.activateEvent);
 		coreinit::OSSignalEvent(osEvent);
 	}
-	nfp_data.amiiboTouchTime = GetTickCount();
+	nfp_data.amiiboTouchTime = HostTime::Now();
 	nnNfpUnlock();
 	*nfcError = NFC_ERROR_NO_ACCESS;
 	return true;
@@ -894,8 +895,7 @@ void nnNfp_update()
 		nnNfpUnlock();
 		return;
 	}
-	uint32 amiiboElapsedTouchTime = GetTickCount() - nfp_data.amiiboTouchTime;
-	if (amiiboElapsedTouchTime >= 1500)
+	if (HostTime::Now() - nfp_data.amiiboTouchTime >= std::chrono::milliseconds(1500))
 	{
 		nnNfp_unloadAmiibo();
 		if (nfp_data.deactivateEvent)
