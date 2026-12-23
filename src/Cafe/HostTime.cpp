@@ -7,4 +7,9 @@ namespace HostTime
 	{
 		return std::chrono::steady_clock::time_point(std::chrono::nanoseconds(PPCTimer_TscToNanoseconds(PPCTimer_GetPausableTsc())));
 	}
+
+	uint32 NowMilliseconds()
+	{
+		return (uint32)std::chrono::duration_cast<std::chrono::milliseconds>(Now().time_since_epoch()).count();
+	}
 }

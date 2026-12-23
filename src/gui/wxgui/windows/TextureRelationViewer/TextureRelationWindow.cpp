@@ -2,6 +2,7 @@
 #include "wxHelper.h"
 #include "TextureRelationWindow.h"
 #include "Cafe/HW/Latte/Core/LatteTexture.h"
+#include "Cafe/HostTime.h"
 
 enum
 {
@@ -244,7 +245,7 @@ void TextureRelationViewerWindow::_setTextureRelationListItemTexture(wxListCtrl*
 	uiList->SetItem(rowIndex, columnIndex, texInfo->mipLevels == 1 ? "1 mip" : wxString::Format("%d mips", texInfo->mipLevels));
 	columnIndex++;
 	// last access
-	uiList->SetItem(rowIndex, columnIndex, wxString::Format("%uus", (GetTickCount() - texInfo->lastAccessTick + 499) / 1000));
+	uiList->SetItem(rowIndex, columnIndex, wxString::Format("%uus", (HostTime::NowMilliseconds() - texInfo->lastAccessTick + 499) / 1000));
 	columnIndex++;
 	// overwrite resolution
 	wxString overwriteResLabel;
@@ -343,7 +344,7 @@ void TextureRelationViewerWindow::RefreshTextureList()
 	textureRelationListA->Freeze();
 
 	sint32 rowIndex = 0;
-	uint32 currentTick = GetTickCount();
+	uint32 currentTick = HostTime::NowMilliseconds();
 	for (auto& tex : texCache)
 	{
 		uint32 timeSinceLastAccess = currentTick - tex.lastAccessTick;

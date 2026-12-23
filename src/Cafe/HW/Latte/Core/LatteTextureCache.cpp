@@ -2,6 +2,7 @@
 #include "Cafe/HW/Latte/Core/LatteDraw.h"
 #include "Cafe/HW/Latte/Core/LatteTexture.h"
 #include "Cafe/HW/Latte/Renderer/Renderer.h"
+#include "Cafe/HostTime.h"
 #include "Common/cpu_features.h"
 
 std::unordered_set<LatteTexture*> g_allTextures;
@@ -398,7 +399,7 @@ void LatteTexture_RefreshInfoCache();
 void LatteTC_CleanupUnusedTextures()
 {
 	static size_t currentScanIndex = 0;
-	uint32 currentTick = GetTickCount();
+	uint32 currentTick = HostTime::NowMilliseconds();
 	sint32 maxDelete = 10;
 	std::vector<LatteTexture*>& allTextures = LatteTexture::GetAllTextures();
 	if (!allTextures.empty())
