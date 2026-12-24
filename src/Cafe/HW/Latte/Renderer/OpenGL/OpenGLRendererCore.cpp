@@ -435,6 +435,7 @@ uint32 LatteDrawGL_calculateIndexDataHash(uint8* data, uint32 size)
 // todo - Outdated cache implementation. Update OpenGL renderer to use the generic implementation that is also used by the Vulkan renderer
 void LatteDrawGL_prepareIndicesWithGPUCache(MPTR indexDataMPTR, _INDEX_TYPE indexType, sint32 count, sint32 primitiveMode)
 {
+    cemu_assert(count >= 0);
 	if (indexType == _INDEX_TYPE::AUTO)
 	{
 		indexState.minIndex = 0;
@@ -485,6 +486,7 @@ void LatteDrawGL_prepareIndicesWithGPUCache(MPTR indexDataMPTR, _INDEX_TYPE inde
 		cacheIndexDataSize = count * sizeof(uint16);
 	else
 		cacheIndexDataSize = count * sizeof(uint32);
+	cemu_assert(count <= 4 * 1024 * 1024 && cacheIndexDataSize <= 8 * 1024 * 1024);
 	// no matching entry, create new one
 	VirtualBufferHeapEntry_t* heapEntry = virtualBufferHeap_allocate(indexState.indexBufferVirtualHeap, cacheIndexDataSize);
 	if (heapEntry == nullptr)

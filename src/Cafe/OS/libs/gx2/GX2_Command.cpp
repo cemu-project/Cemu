@@ -136,6 +136,7 @@ namespace GX2
 	{
 		uint32 coreIndex = coreinit::OSGetCoreId();
 		auto& coreCBState = s_perCoreCBState[coreIndex];
+		MEMPTR<uint32be>(buffer).AssertRange(0, sizeInU32s);
 		coreCBState.bufferPtr = buffer;
 		coreCBState.bufferSizeInU32s = sizeInU32s;
 		coreCBState.currentWritePtr = buffer;
@@ -472,6 +473,7 @@ namespace GX2
 	void GX2PatchDisplayList(uint32be* displayData, GX2_PATCH_TYPE patchType, uint32 patchOffset, void* obj)
 	{
 		cemu_assert_debug((patchOffset & 3) == 0);
+		MEMPTR<uint32be>(displayData).AssertRange(patchOffset / 4 + 2, 1);
 
 		if (patchType == GX2_PATCH_TYPE::VERTEX_SHADER)
 		{

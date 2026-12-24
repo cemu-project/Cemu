@@ -2,7 +2,7 @@
 #include "Cafe/HW/Latte/Renderer/OpenGL/OpenGLRenderer.h"
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 
-GLint _gl_remappedUniformData[4 * 256];
+GLint _gl_remappedUniformData[4 * 512];
 
 void OpenGLRenderer::uniformData_update()
 {
@@ -34,7 +34,7 @@ void OpenGLRenderer::uniformData_update()
 		if (shader->uniformMode == LATTE_DECOMPILER_UNIFORM_MODE_REMAPPED)
 		{
 			auto& list_uniformMapping = shader->list_remappedUniformEntries;
-			cemu_assert_debug(list_uniformMapping.size() <= 256);
+			cemu_assert_debug(list_uniformMapping.size() <= 512);
 			sint32 remappedArraySize = (sint32)list_uniformMapping.size();
 			LatteBufferCache_LoadRemappedUniforms(shader, (float*)(_gl_remappedUniformData), true, (1<<LATTE_NUM_MAX_UNIFORM_BUFFERS)-1);
 			// update values only when the hash changed

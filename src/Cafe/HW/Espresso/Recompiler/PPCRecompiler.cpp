@@ -68,6 +68,8 @@ void PPCRecompiler_recompileAtAddress(uint32 address);
 // this function does never block and can fail if the recompiler lock cannot be acquired immediately
 void PPCRecompiler_visitAddressNoBlock(uint32 enterAddress)
 {
+	if (enterAddress >= PPC_REC_CODE_AREA_END || (enterAddress & 3) != 0)
+		return;
 #if PPCREC_FORCE_SYNCHRONOUS_COMPILATION
 	if (ppcRecompilerInstanceData->ppcRecompilerDirectJumpTable[enterAddress / 4] != PPCRecompiler_leaveRecompilerCode_unvisited)
 		return;
@@ -145,6 +147,8 @@ void PPCRecompiler_enter(PPCInterpreter_t* hCPU, PPCREC_JUMP_ENTRY funcPtr)
 void PPCRecompiler_attemptEnterWithoutRecompile(PPCInterpreter_t* hCPU, uint32 enterAddress)
 {
 	cemu_assert_debug(hCPU->instructionPointer == enterAddress);
+	if (enterAddress >= PPC_REC_CODE_AREA_END || (enterAddress & 3) != 0)
+		return;
 	if (s_ppcRecompilerState.recompilerEnableCount <= 0)
 		return;
 	auto funcPtr = ppcRecompilerInstanceData->ppcRecompilerDirectJumpTable[enterAddress / 4];
@@ -158,6 +162,8 @@ void PPCRecompiler_attemptEnterWithoutRecompile(PPCInterpreter_t* hCPU, uint32 e
 void PPCRecompiler_attemptEnter(PPCInterpreter_t* hCPU, uint32 enterAddress)
 {
 	cemu_assert_debug(hCPU->instructionPointer == enterAddress);
+	if (enterAddress >= PPC_REC_CODE_AREA_END || (enterAddress & 3) != 0)
+		return;
 	if (s_ppcRecompilerState.recompilerEnableCount <= 0)
 		return;
 	if (hCPU->remainingCycles <= 0)
@@ -178,7 +184,7 @@ bool PPCRecompiler_ApplyIMLPasses(ppcImlGenContext_t& ppcImlGenContext);
 
 PPCRecFunction_t* PPCRecompiler_recompileFunction(PPCFunctionBoundaryTracker::PPCRange_t range, std::set<uint32>& entryAddresses, std::vector<std::pair<MPTR, uint32>>& entryPointsOut, PPCFunctionBoundaryTracker& boundaryTracker)
 {
-	if (range.startAddress >= PPC_REC_CODE_AREA_END)
+	if (range.startAddress >= PPC_REC_CODE_AREA_END || range.length > PPC_REC_CODE_AREA_END - range.startAddress)
 	{
 		cemuLog_log(LogType::Force, "Attempting to recompile function outside of allowed code area");
 		return nullptr;

@@ -21,6 +21,7 @@ void gx2SurfaceCopySoftware(
 void LatteSurfaceCopy_CopyInRAM(const LatteSurfaceCopyParam& src, const LatteSurfaceCopyParam& dst, const LatteSurfaceCopyRect& rect)
 {
 	Latte::E_HWFMT dstHwFormat = Latte::GetHWFormat(dst.surfaceFormat);
+	cemu_assert(src.physDataAddr != MPTR_NULL && dst.physDataAddr != MPTR_NULL && rect.width <= 0x4000 && rect.height <= 0x4000);
 
 	sint32 copyWidth = rect.width;
 	sint32 copyHeight = rect.height;
@@ -30,6 +31,7 @@ void LatteSurfaceCopy_CopyInRAM(const LatteSurfaceCopyParam& src, const LatteSur
 		copyHeight = (copyHeight + 3) / 4;
 	}
 	uint32 dstBpp = Latte::GetFormatBits(dstHwFormat);
+	cemu_assert(dstBpp > 0);
 
 	gx2SurfaceCopySoftware((uint8*)MEMPTR<void>(src.physDataAddr).GetPtr(), src.heightInTexels, src.pitch, 1, src.sliceIndex, src.swizzle, (uint32)src.tilemode,
 		(uint8*)MEMPTR<void>(dst.physDataAddr).GetPtr(), dst.heightInTexels, dst.pitch, 1, dst.sliceIndex, dst.swizzle, (uint32)dst.tilemode,

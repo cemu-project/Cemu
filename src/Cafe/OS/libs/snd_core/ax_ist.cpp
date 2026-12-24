@@ -546,7 +546,7 @@ namespace snd_core
 
 	void AXIst_SyncSingleVPB(AXVPB* vpb)
 	{
-		uint32 index = vpb->index;
+		uint32 index = GetVoiceIndex(vpb);
 		uint32 sync = vpb->sync;
 		AXVPBInternal_t* internalVPB = __AXVPBInternalVoiceArray + index;
 		AXVPBInternal_t* internalShadowCopy = __AXVPBInternalVoiceShadowCopyArrayPtr + index;
@@ -803,7 +803,7 @@ namespace snd_core
 			auto& voiceArray = AXVoiceList_GetListByPriority(priority);
 			for(auto vpb : voiceArray)
 			{
-				sint32 index = vpb->index;
+				uint32 index = GetVoiceIndex(vpb);
 				sint32 depop = vpb->depop;
 				AXVPBInternal_t* internalVPB = __AXVPBInternalVoiceArray + index;
 				AXVPBInternal_t* internalShadowCopy = __AXVPBInternalVoiceShadowCopyArrayPtr + index;
@@ -851,8 +851,9 @@ namespace snd_core
 		auto& freeVoicesArray = AXVoiceList_GetFreeVoices();
 		for(auto vpb : freeVoicesArray)
 		{
-			AXVPBInternal_t* internalVPB = __AXVPBInternalVoiceArray + (sint32)vpb->index;
-			AXVPBInternal_t* internalShadowCopy = __AXVPBInternalVoiceShadowCopyArrayPtr + (sint32)vpb->index;
+			uint32 index = GetVoiceIndex(vpb);
+			AXVPBInternal_t* internalVPB = __AXVPBInternalVoiceArray + index;
+			AXVPBInternal_t* internalShadowCopy = __AXVPBInternalVoiceShadowCopyArrayPtr + index;
 			if (vpb->depop != (uint32be)0)
 			{
 				AXMix_DepopVoice(internalShadowCopy);

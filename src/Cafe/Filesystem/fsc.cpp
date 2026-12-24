@@ -234,6 +234,7 @@ bool fsc_lookupPath(const char* path, std::string& devicePathOut, fscDeviceC** f
 			for (size_t f = i; f < parsedPath.GetNodeCount(); f++)
 			{
 				auto nodeName = parsedPath.GetNodeName(f);
+				cemu_assert(nodeName != ".." && nodeName != ".");
 				devicePathOut.append(nodeName);
 				if (f < (parsedPath.GetNodeCount() - 1))
 					devicePathOut.push_back('/');

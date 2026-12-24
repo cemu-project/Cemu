@@ -274,7 +274,7 @@ void GX2SetDefaultState()
 	gx2WriteGather_submitU32AsBE(*(uint32*)&depth); // depth (as float)
 
 	// reset HLE special states
-	for (sint32 i = 0; i <= GX2_SPECIAL_STATE_COUNT; i++)
+	for (sint32 i = 0; i < GX2_SPECIAL_STATE_COUNT; i++)
 	{
 		gx2WriteGather_submitU32AsBE(pm4HeaderType3(IT_HLE_SPECIAL_STATE, 2));
 		gx2WriteGather_submitU32AsBE(i); // state id

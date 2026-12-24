@@ -196,6 +196,7 @@ namespace iosu
 
 					cemu_assert(numIn > 0 && numOut > 0);
 					cemu_assert(vecIn->size >= 80 && !vecIn->basePhys.IsNull());
+					cemu_assert(vecOut->size >= sizeof(IPCServiceResponseHeader) && !vecOut->basePhys.IsNull());
 
 					IPCServiceRequestHeader* serviceRequest = MEMPTR<IPCServiceRequestHeader>(vecIn->basePhys).GetPtr();
 					IPCServiceResponseHeader* serviceResponse = MEMPTR<IPCServiceResponseHeader>(vecOut->basePhys).GetPtr();

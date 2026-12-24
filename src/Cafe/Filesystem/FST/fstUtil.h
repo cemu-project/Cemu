@@ -32,6 +32,15 @@ class FSCPath
 			return;
 		if (nameLen == 1 && *name == '.')
 			return;
+		if (nameLen == 2 && name[0] == '.' && name[1] == '.')
+		{
+			if (!m_nodes.empty())
+			{
+				m_names.resize(m_nodes.back().offset);
+				m_nodes.pop_back();
+			}
+			return;
+		}
 		m_nodes.emplace_back((uint16)m_names.size(), nameLen);
 		m_names.insert(m_names.end(), name, name + nameLen);
 	}
@@ -358,10 +367,8 @@ static void FSTPathUnitTest()
 	cemu_assert_debug(p6.GetNodeCount() == 0);
 	// test 7 - periods in path
 	FSCPath p7("/vol/content/./..");
-	cemu_assert_debug(p7.GetNodeCount() == 3);
+	cemu_assert_debug(p7.GetNodeCount() == 1);
 	cemu_assert_debug(p7.MatchNodeName(0, "vol"));
-	cemu_assert_debug(p7.MatchNodeName(1, "content"));
-	cemu_assert_debug(p7.MatchNodeName(2, ".."));
 }
 
 

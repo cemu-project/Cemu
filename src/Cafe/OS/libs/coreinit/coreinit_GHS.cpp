@@ -258,7 +258,7 @@ namespace coreinit
 			currentThread->numAllocatedTLSBlocks = _swapEndianU16(RPLLoader_GetMaxTLSModuleIndex() + 1);
 		}
 		// look up TLS address based on moduleIndex
-		OSTLSBlock* tlsBlock = currentThread->tlsBlocks.GetPtr() + (uint32)_swapEndianU16(tlsIndex->tlsModuleIndex);
+		OSTLSBlock* tlsBlock = &currentThread->tlsBlocks.at(_swapEndianU16(tlsIndex->tlsModuleIndex));
 		if (tlsBlock->addr != _swapEndianU32(MPTR_NULL))
 		{
 			return memory_getPointerFromVirtualOffset(_swapEndianU32(tlsBlock->addr) + _swapEndianU32(tlsIndex->ukn04));

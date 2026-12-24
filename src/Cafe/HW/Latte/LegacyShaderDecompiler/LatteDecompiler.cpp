@@ -1026,6 +1026,8 @@ void _LatteDecompiler_GenerateDataForFastAccess(LatteDecompilerShader* shader)
 {
 	if (shader->hasError)
 		return;
+	if (shader->uniformMode != LATTE_DECOMPILER_UNIFORM_MODE_REMAPPED)
+		return;
 	for (size_t i = 0; i < shader->list_remappedUniformEntries.size(); i++)
 	{
 		LatteDecompilerRemappedUniformEntry_t* entry = shader->list_remappedUniformEntries.data() + i;
@@ -1089,6 +1091,7 @@ void _LatteDecompiler_Process(LatteDecompilerShaderContext* shaderContext, uint8
 			LatteDecompiler_emitMSLShader(shaderContext, shaderContext->shader);
 #endif
 		}
+		cemu_assert(shaderContext->output->uniformOffsetsVK.offset_endOfBlock <= 512 * 16);
 	}
 	LatteDecompiler_cleanup(shaderContext);
 	// fast access

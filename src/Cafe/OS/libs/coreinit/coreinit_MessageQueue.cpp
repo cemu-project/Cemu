@@ -102,14 +102,14 @@ namespace coreinit
 			msgQueue->firstIndex = newFirstIndex;
 			// insert message at new first index
 			msgQueue->usedCount = (uint32)msgQueue->usedCount + 1;
-			OSMessage* newMsg = &(msgQueue->msgArray[newFirstIndex]);
+			OSMessage* newMsg = &msgQueue->msgArray.at(newFirstIndex);
 			memcpy(newMsg, msg, sizeof(OSMessage));
 		}
 		else
 		{
 			sint32 messageIndex = (uint32)(msgQueue->firstIndex + msgQueue->usedCount) % (uint32)msgQueue->msgCount;
 			msgQueue->usedCount = (uint32)msgQueue->usedCount + 1;
-			OSMessage* newMsg = &(msgQueue->msgArray[messageIndex]);
+			OSMessage* newMsg = &msgQueue->msgArray.at(messageIndex);
 			memcpy(newMsg, msg, sizeof(OSMessage));
 		}
 		// wake up any thread waiting to read a message

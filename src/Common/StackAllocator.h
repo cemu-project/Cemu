@@ -11,7 +11,9 @@ public:
 	explicit StackAllocator(const uint32 items)
 	{
 		m_items = items;
-		m_modified_size = count * sizeof(T) * items + kStaticMemOffset * 2;
+		uint64 allocBytes = (uint64)count * sizeof(T) * items + kStaticMemOffset * 2;
+		cemu_assert(allocBytes <= 0x10000000ULL);
+		m_modified_size = (sint32)allocBytes;
 		m_modified_size = (m_modified_size/8+7) * 8; // pad to 8 bytes
 		m_ptr = new(PPCInterpreter_PushAndReturnStackPointer(m_modified_size) + kStaticMemOffset) T[count * items]();
 	}

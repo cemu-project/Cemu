@@ -309,6 +309,12 @@ void optimizedDecodeLoops(LatteTextureLoaderCtx* textureLoader, uint8* outputDat
 	else if (textureLoader->tileMode == Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED)
 	{
 		// optimized handler for linear textures
+		if (texelCountX > 0 && texelCountY > 0)
+		{
+			cemu_assert(textureLoader->sliceIndex < 2048 && textureLoader->height >= 0 && textureLoader->height <= 0x4000 && textureLoader->pitch >= 0 && textureLoader->pitch <= 0x10000);
+			uint64 lastRowTexel = (uint64)textureLoader->sliceIndex * textureLoader->height * textureLoader->pitch + (uint64)(texelCountY - 1) * textureLoader->pitch;
+			MEMPTR<uint8>(textureLoader->inputData).AssertRange(lastRowTexel * (sizeof(texelBaseType)*texelBaseTypeCount), (uint64)texelCountX * (sizeof(texelBaseType)*texelBaseTypeCount));
+		}
 		uint32 sliceOffset = textureLoader->sliceIndex * textureLoader->height * textureLoader->pitch;
 		for (sint32 y = 0; y < texelCountY; y++)
 		{

@@ -62,6 +62,7 @@ uint64 LatteIndices_GetNextUsageIndex()
 
 uint32 LatteIndices_calculateIndexOutputSize(LattePrimitiveMode primitiveMode, LatteIndexType indexType, uint32 count)
 {
+	cemu_assert(count <= 0x04000000);
 	if (primitiveMode == LattePrimitiveMode::QUADS)
 	{
 		sint32 numQuads = count / 4;

@@ -109,8 +109,9 @@ uint8* PPCInterpreterGetStackPointer()
 uint8* PPCInterpreter_PushAndReturnStackPointer(sint32 offset)
 {
 	PPCInterpreter_t* hCPU = PPCInterpreter_getCurrentInstance();
-	uint8* result = memory_getPointerFromVirtualOffset(hCPU->gpr[1] - offset);
-	hCPU->gpr[1] -= offset;
+	cemu_assert(offset >= 0 && (uint32)offset <= hCPU->gpr[1]);
+	uint8* result = memory_getPointerFromVirtualOffset(hCPU->gpr[1] - (uint32)offset);
+	hCPU->gpr[1] -= (uint32)offset;
 	return result;
 }
 

@@ -35,7 +35,7 @@ namespace GX2
 			// align offset
 			currentOffset = (currentOffset+0xFFF)&~0xFFF;
 			// check if out of range
-			if( (currentOffset+size) >= MEMORY_TILINGAPERTURE_AREA_SIZE )
+			if( (uint64)currentOffset + size >= MEMORY_TILINGAPERTURE_AREA_SIZE )
 				break;
 			// check if range intersects with any already allocated range
 			bool isAvailable = true;

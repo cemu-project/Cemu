@@ -465,6 +465,7 @@ namespace iosu
 				return FSA_RESULT::INVALID_FILE_HANDLE;
 
 			uint32 bytesToRead = transferSize;
+			cemu_assert((uint64)destPtr.GetMPTR() + bytesToRead <= 0x100000000ULL);
 			// update file position if flag is set
 			if ((flags & FSA_CMD_FLAG_SET_POS) != 0)
 				fsc_setFileSeek(fscFile, filePos);

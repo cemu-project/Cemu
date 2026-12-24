@@ -21,6 +21,7 @@ void dmae_setRetiredTimestamp(uint64 timestamp)
 
 void dmaeExport_DMAECopyMem(PPCInterpreter_t* hCPU)
 {
+	MEMPTR<uint32>(hCPU->gpr[3]).AssertRange(0, hCPU->gpr[5]);
 	if( hCPU->gpr[6] == DMAE_ENDIAN_NONE )
 	{
 		// don't change endianness
@@ -63,6 +64,7 @@ void dmaeExport_DMAEFillMem(PPCInterpreter_t* hCPU)
 	uint32 value = hCPU->gpr[4];
 	uint32 numU32s = hCPU->gpr[5];	
 	value = _swapEndianU32(value);
+	MEMPTR<uint32>(hCPU->gpr[3]).AssertRange(0, numU32s);
 	for(uint32 i=0; i<numU32s; i++)
 	{
 		*dstBuffer = value;

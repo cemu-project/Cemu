@@ -86,7 +86,7 @@ namespace coreinit
 
 	void OSScreenPutPixelEx(uint32 screenIndex, sint32 x, sint32 y, uint32 color)
 	{
-		if (screenIndex >= 2)
+		if (screenIndex >= 2 || !currentScreenBasePtr[screenIndex])
 			return;
 		if (x >= 0 && x < screenSizes[screenIndex].x && y >= 0 && y < screenSizes[screenIndex].y)
 		{
@@ -115,6 +115,8 @@ namespace coreinit
 		// characters are:
 		// 16 x 32 (including the margin)
 		// with a margin of 4 x 8
+		if (screenIndex >= 2 || !currentScreenBasePtr[screenIndex])
+			return;
 
 		if (y < 0)
 		{
@@ -141,9 +143,13 @@ namespace coreinit
 				const uint8* charBitmap = osscreenBitmapFont + charIndex * 50;
 				for (sint32 fy = 0; fy < 25; fy++)
 				{
+					if (py + fy >= screenSizes[screenIndex].y || py < 0)
+						continue;
 					for (sint32 fx = 0; fx < 14; fx++)
 					{
 						if (((charBitmap[(fx / 8) + (fy) * 2] >> (7 - (fx & 7))) & 1) == 0)
+							continue;
+						if (px + fx < 0 || px + fx >= screenSizes[screenIndex].x)
 							continue;
 						*(uint32*)((uint8*)currentScreenBasePtr[screenIndex] + ((px + fx) + (py + fy) * screenSizes[screenIndex].pitch) * 4) = 0xFFFFFFFF;
 					}

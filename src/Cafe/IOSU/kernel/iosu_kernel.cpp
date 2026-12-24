@@ -627,6 +627,7 @@ namespace iosu
 		IOS_ERROR _IPCHandlerIn_IOS_Ioctl(IOSDispatchableCommand* dispatchCmd)
 		{
 			IPCCommandBody& cmd = dispatchCmd->body;
+			cemu_assert((uint64)cmd.args[3] + cmd.args[4] <= 0x100000000ULL);
 			IOS_ERROR r = _IPCDispatchToResourceManager(dispatchCmd->body.devHandle, dispatchCmd);
 			return r;
 		}
@@ -643,7 +644,7 @@ namespace iosu
 			if (numVec <= 8)
 			{
 				std::copy(vec, vec + numVec, dispatchCmd->vecCopy);
-				dispatchCmd->body.args[3] = MEMPTR<IPCIoctlVector>(vec).GetMPTR();
+				dispatchCmd->body.args[3] = MEMPTR<IPCIoctlVector>(dispatchCmd->vecCopy).GetMPTR();
 			}
 			else
 			{
@@ -666,7 +667,7 @@ namespace iosu
 					cemuLog_logDebug(LogType::Force, "IPC Ioctlv failed because baseVirt is null but size is not 0");
 					return IOS_ERROR_INVALID;
 				}
-				// todo - check for valid pointer range
+				cemu_assert((uint64)vec[i].baseVirt.GetMPTR() + vec[i].size <= 0x100000000ULL);
 				vec[i].basePhys = vec[i].baseVirt;
 			}
 			return IOS_ERROR_OK;

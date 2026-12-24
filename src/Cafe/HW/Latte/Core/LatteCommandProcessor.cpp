@@ -331,9 +331,7 @@ LatteCMDPtr LatteCP_itSetRegistersGeneric(LatteCMDPtr cmd, uint32 nWords)
 	uint32 registerIndex = TRegisterBase + registerOffset;
 	uint32 registerStartIndex = registerIndex;
 	uint32 registerEndIndex = registerStartIndex + nWords;
-#ifdef CEMU_DEBUG_ASSERT
-	cemu_assert_debug((registerIndex + nWords) <= LATTE_MAX_REGISTER);
-#endif
+	cemu_assert((uint64)TRegisterBase + registerOffset + nWords <= LATTE_MAX_REGISTER);
 	uint32* __restrict outputReg = (uint32*)(LatteGPUState.contextRegister + registerIndex);
 	if (LatteGPUState.contextControl0 == 0x80000077)
 	{
@@ -382,7 +380,7 @@ bool LatteCP_itSetRegistersGeneric2(LatteCMDPtr cmd, uint32 nWords, TRegRangeCal
 	const uint32 registerIndex = TRegisterBase + registerOffset;
 	const uint32 registerStartIndex = registerIndex;
 	const uint32 registerEndIndex = registerStartIndex + nWords - 1;
-	cemu_assert_debug((registerIndex + nWords) <= LATTE_MAX_REGISTER);
+	cemu_assert((uint64)TRegisterBase + registerOffset + nWords <= LATTE_MAX_REGISTER);
 
 	uint32* outputReg = (uint32*)(LatteGPUState.contextRegister + registerIndex);
 	bool hasRegChange = false;
@@ -683,6 +681,7 @@ LatteCMDPtr LatteCP_itLoadReg(LatteCMDPtr cmd, uint32 nWords, uint32 regBase)
 		uint32 regOffset = LatteReadCMD();
 		uint32 regCount = LatteReadCMD();
 		cemu_assert_debug(regCount != 0);
+		cemu_assert((uint64)regBase + regOffset + regCount <= LATTE_MAX_REGISTER);
 		uint32 regAddr = regBase + regOffset;
 		for (uint32 f = 0; f < regCount; f++)
 		{
@@ -819,7 +818,7 @@ LatteCMDPtr LatteCP_itHLESpecialState(LatteCMDPtr cmd, uint32 nWords)
 	cemu_assert_debug(nWords == 2);
 	uint32 stateId = LatteReadCMD();
 	uint32 stateValue = LatteReadCMD();
-	if (stateId > GX2_SPECIAL_STATE_COUNT)
+	if (stateId >= GX2_SPECIAL_STATE_COUNT)
 	{
 		cemu_assert_suspicious();
 	}

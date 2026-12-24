@@ -179,6 +179,11 @@ bool LatteTextureReadback_ReadbackToLinearBlocking(LatteTextureView* sourceView,
 		dstHeight = (dstHeight + 3) / 4;
 	}
 	uint32 dstRowBytes = dstWidth * bpp;
+	if (dstHeight > 0 && dstRowBytes > 0)
+	{
+		cemu_assert(dstHeight <= 0x10000 && dstPitch <= 0x10000);
+		MEMPTR<uint8>(dstPtr).AssertRange((uint64)(dstHeight - 1) * dstPitch * bpp, dstRowBytes);
+	}
 	for (uint32 y = 0; y < dstHeight; y++)
 		memcpy(dstPtr + y * dstPitch * bpp, data + y * srcRowBytes, dstRowBytes);
 

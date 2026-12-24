@@ -169,7 +169,7 @@ namespace coreinit
 				
 				taskq->taskCount = taskq->taskCount + 1;
 				taskq->taskReadyCount = taskq->taskReadyCount + 1;
-				taskq->taskQueue[endIndex] = task;
+				taskq->taskQueue.at(endIndex) = task;
 
 				if (taskQState == MP_TASKQ_STATE_DONE)
 					taskq->state = MP_TASKQ_STATE_RUN;
@@ -432,6 +432,11 @@ namespace coreinit
 				dequeCount = newEndIndex - nextIndex;
 				taskq->nextIndex[1] = newEndIndex;
 
+				if (nextIndex < newEndIndex)
+				{
+					MEMPTR<MPTask*>(tasks).AssertRange(0, dequeCount);
+					taskq->taskQueue.AssertRange(nextIndex, dequeCount);
+				}
 				for(int i = 0; nextIndex < newEndIndex; ++nextIndex, ++i)
 				{
 					tasks[i] = taskq->taskQueue[nextIndex].GetPtr();

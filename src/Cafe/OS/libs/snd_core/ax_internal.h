@@ -199,14 +199,16 @@ namespace snd_core
 	std::vector<AXVPB*>& AXVoiceList_GetListByPriority(uint32 priority);
 	std::vector<AXVPB*>& AXVoiceList_GetFreeVoices();
 
-	inline AXVPBInternal_t* GetInternalVoice(const AXVPB* vpb)
-	{
-		return __AXVPBInternalVoiceArray + (size_t)vpb->index;
-	}
-
 	inline uint32 GetVoiceIndex(const AXVPB* vpb)
 	{
-		return (uint32)vpb->index;
+		uint32 index = vpb->index;
+		cemu_assert(index < AX_MAX_VOICES);
+		return index;
+	}
+
+	inline AXVPBInternal_t* GetInternalVoice(const AXVPB* vpb)
+	{
+		return __AXVPBInternalVoiceArray + GetVoiceIndex(vpb);
 	}
 
     void AXVBP_Reset();

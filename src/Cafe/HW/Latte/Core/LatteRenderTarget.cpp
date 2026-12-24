@@ -794,6 +794,7 @@ void LatteRenderTarget_itHLEClearColorDepthStencil(uint32 clearMask,
 	uint64 eventCounter = LatteTexture_getNextUpdateEventCounter();
 	if ((clearMask & 1) != 0 && colorBufferMPTR != MPTR_NULL && colorBufferWidth > 0 && colorBufferHeight > 0)
 	{
+		cemu_assert(colorBufferViewFirstSlice < 2048);
 		// clear color
 		sint32 searchIndex = 0;
 		bool targetFound = false;
@@ -822,6 +823,7 @@ void LatteRenderTarget_itHLEClearColorDepthStencil(uint32 clearMask,
 	// clear depth or stencil buffer (if flag set)
 	if ((hasDepthClear || hasStencilClear) && depthBufferMPTR != MPTR_NULL)
 	{
+		cemu_assert(depthBufferViewFirstSlice >= 0 && depthBufferViewFirstSlice < 2048);
 		std::vector<LatteTexture*> list_depthClearTextures;
 		LatteTC_LookupTexturesByPhysAddr(depthBufferMPTR, list_depthClearTextures);
 		bool foundMatchingDepthBuffer = false;

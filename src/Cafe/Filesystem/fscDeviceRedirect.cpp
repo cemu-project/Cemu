@@ -34,7 +34,7 @@ class fscDeviceTypeRedirect : public fscDeviceC
 		RedirectEntry* redirectionEntry;
 
 		if (HAS_FLAG(accessFlags, FSC_ACCESS_FLAG::OPEN_FILE) && redirectTree.getFile(path, redirectionEntry))
-			return FSCVirtualFile_Host::OpenFile(redirectionEntry->dstPath, accessFlags, *fscStatus);
+			return FSCVirtualFile_Host::OpenFile(redirectionEntry->dstPath, accessFlags & (FSC_ACCESS_FLAG::READ_PERMISSION | FSC_ACCESS_FLAG::OPEN_FILE | FSC_ACCESS_FLAG::OPEN_DIR), *fscStatus);
 
 		FSCVirtualFile* dirIterator;
 

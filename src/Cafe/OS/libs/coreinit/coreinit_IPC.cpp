@@ -53,10 +53,12 @@ namespace coreinit
 		void Push(IPCResourceBufferDescriptor* descriptor)
 		{
 			cemu_assert(readIndex != writeIndex); // if equal, fifo is full (should not happen as there not more buffers than ringbuffer entries)
-			ringbufferArray[writeIndex] = descriptor;
+			sint32 idx = writeIndex;
+			cemu_assert((uint32)idx < IPC_NUM_RESOURCE_BUFFERS);
+			ringbufferArray[idx] = descriptor;
 			if (readIndex < 0)
-				readIndex = writeIndex;
-			writeIndex = (writeIndex + 1) % IPC_NUM_RESOURCE_BUFFERS;
+				readIndex = idx;
+			writeIndex = (idx + 1) % IPC_NUM_RESOURCE_BUFFERS;
 			++numQueuedEntries;
 			if (numQueuedEntries > mostQueuedEntries)
 				mostQueuedEntries = numQueuedEntries;

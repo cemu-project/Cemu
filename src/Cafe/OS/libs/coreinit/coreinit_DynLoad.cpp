@@ -77,7 +77,8 @@ namespace coreinit
 		}
 		// truncate file extension
 		char tempLibName[512];
-		strcpy(tempLibName, libName + fileNameStartIndex);
+		strncpy(tempLibName, libName + fileNameStartIndex, sizeof(tempLibName) - 1);
+		tempLibName[sizeof(tempLibName) - 1] = '\0';
 		tempLen = (sint32)strlen(tempLibName);
 		for (sint32 i = tempLen - 1; i >= 0; i--)
 		{

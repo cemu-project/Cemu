@@ -1532,6 +1532,7 @@ void LatteBufferCache_removeSingleNodeFromTree(BufferCacheNode* node)
 BufferCacheNode* LatteBufferCache_reserveRange(MPTR physAddress, uint32 size)
 {
 	MPTR rangeStart = physAddress - (physAddress % CACHE_PAGE_SIZE);
+	cemu_assert(size > 0 && (uint64)physAddress + size <= 0xFFFFFC00ULL);
 	MPTR rangeEnd = (physAddress + size + CACHE_PAGE_SIZE_M1) & ~CACHE_PAGE_SIZE_M1;
 
 	BufferCacheNode* range = g_gpuBufferCache.GetRange(physAddress);

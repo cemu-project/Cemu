@@ -87,7 +87,10 @@ void LatteTextureLoader_begin(LatteTextureLoaderCtx* textureLoader, uint32 slice
 	if (level == 0)
 		textureLoader->inputData = (uint8*)memory_getPointerFromPhysicalOffset(physImagePtr);
 	else
+	{
+		cemu_assert(physMipPtr != MPTR_NULL && (uint64)physMipPtr + textureLoader->levelOffset < 0x100000000ULL);
 		textureLoader->inputData = (uint8*)memory_getPointerFromPhysicalOffset(physMipPtr) + textureLoader->levelOffset;
+	}
 
 	SetupCachedSurfaceAddrInfo(&textureLoader->computeAddrInfo, textureLoader->sliceIndex, 0, textureLoader->bpp, textureLoader->pitch, surfaceInfo.height, depth, 1 * 1, textureLoader->tileMode, false, textureLoader->pipeSwizzle, textureLoader->bankSwizzle);
 }
@@ -707,6 +710,12 @@ void optimizedLinearReadbackWriteLoop(LatteTextureLoaderCtx* textureLoader, uint
 		// compressed format
 		copyWidth = (copyWidth + 3) / 4;
 		copyHeight = (copyHeight + 3) / 4;
+	}
+	const uint64 firstRow = (uint64)textureLoader->sliceIndex * textureLoader->surfaceInfoHeight;
+	if (copyWidth > 0 && copyHeight > 0)
+	{
+		cemu_assert(firstRow <= UINT32_MAX && textureLoader->pitch >= 0);
+		MEMPTR<TTexelCopyType>((TTexelCopyType*)textureLoader->inputData).AssertRange((firstRow + copyHeight - 1) * textureLoader->pitch, copyWidth);
 	}
 	for (sint32 y = 0; y < copyHeight; y++)
 	{

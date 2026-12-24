@@ -494,6 +494,7 @@ bool RPLLoader_LoadSections(sint32 aProcId, RPLModule* rplLoaderContext)
 		//	continue;
 		if ((sectionFlags & 2) == 0)
 		{
+			cemu_assert(RPLLoader_CheckBounds(rplLoaderContext, sectionFileOffset, sectionSize));
 			uint32 endFileOffset = sectionFileOffset + sectionSize;
 			regionMappingTable.region[RPL_MAPPING_REGION_TEMP].baseAddress = std::min(regionMappingTable.region[RPL_MAPPING_REGION_TEMP].baseAddress, sectionFileOffset);
 			regionMappingTable.region[RPL_MAPPING_REGION_TEMP].endAddress = std::max(regionMappingTable.region[RPL_MAPPING_REGION_TEMP].endAddress, endFileOffset);
@@ -1688,7 +1689,7 @@ void RPLLoader_LinkSingleModule(RPLModule* rplLoaderContext, bool resolveOnlyExp
 {
 	// setup shared import tracking
 	std::vector<RPLSharedImportTracking> sharedImportTracking;
-	sharedImportTracking.resize(rplLoaderContext->sectionTable.size() - 2);
+	sharedImportTracking.resize(rplLoaderContext->sectionTable.size());
 	memset(sharedImportTracking.data(), 0, sizeof(RPLSharedImportTracking) * sharedImportTracking.size());
 
 	for (size_t i = 0; i < rplLoaderContext->sectionTable.size(); i++)

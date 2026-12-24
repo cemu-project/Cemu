@@ -20,7 +20,7 @@ namespace coreinit
 			assert_dbg();
 			return -8;
 		}
-		fifo->entryArray[(uint32)fifo->writeIndex].p = (uint8*)entry;
+		fifo->entryArray.at((uint32)fifo->writeIndex).p = (uint8*)entry;
 		if ((sint32)fifo->readIndex < 0)
 		{
 			// set readIndex to valid value when fifo was empty

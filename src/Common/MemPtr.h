@@ -137,6 +137,25 @@ class MEMPTR : MEMPTRBase
 		return GetPtr();
 	}
 
+	// element access bounds-checked to be within PPC address space
+	template<typename Q = T> requires(!std::is_void_v<Q>)
+	Q& at(uint64 index) const noexcept
+	{
+		MPTR base = GetMPTR();
+		cemu_assert(base != MPTR_NULL && index < (0x100000000ULL - base) / sizeof(Q));
+		return GetPtr()[index];
+	}
+
+	// assert if range exceeds PPC space
+	void AssertRange(uint64 offset, uint64 count) const noexcept requires(!std::is_void_v<T>)
+	{
+		if (count == 0)
+			return;
+		MPTR base = GetMPTR();
+		uint64 maxElements = (0x100000000ULL - base) / sizeof(T);
+		cemu_assert(base != MPTR_NULL && offset <= maxElements && count <= maxElements - offset);
+	}
+
 	template<typename Q = T>
 		requires(!std::is_void_v<Q>)
 	Q& operator[](int index) const noexcept

@@ -128,9 +128,9 @@ MMURange mmuRange_HIGHMEM				{ 0xFFFFF000, 0x00001000, MMU_MEM_AREA_ID::CPU_PER_
 
 void memory_init()
 {
-	// reserve a continous range of 4GB
+	// reserve a continuous range of 4GB plus guard space (64KB + 1 page)
 	if(!memory_base)
-		memory_base = (uint8*)MemMapper::ReserveMemory(nullptr, (size_t)0x100000000, MemMapper::PAGE_PERMISSION::P_RW);
+		memory_base = (uint8*)MemMapper::ReserveMemory(nullptr, (size_t)0x100000000ULL + 0x10000ULL + MemMapper::GetPageSize(), MemMapper::PAGE_PERMISSION::P_RW);
 	if( !memory_base )
 	{
 		debug_printf("memory_init(): Unable to reserve 4GB of memory\n");
