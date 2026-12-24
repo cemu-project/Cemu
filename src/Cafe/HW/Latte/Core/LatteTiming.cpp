@@ -6,6 +6,7 @@
 #include "util/highresolutiontimer/HighResolutionTimer.h"
 #include "config/CemuConfig.h"
 #include "Cafe/CafeSystem.h"
+#include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
 
 sint32 s_customVsyncFrequency = -1;
 
@@ -80,6 +81,8 @@ void LatteTiming_signalVsync()
 	static uint32 s_vsyncIntervalCounter = 0;
 
 	if (!LatteGPUState.gx2InitCalled)
+		return;
+	if (coreinit::OSIsSchedulerPaused())
 		return;
 	s_vsyncIntervalCounter++;
 	uint32 swapInterval = 1;
@@ -159,6 +162,8 @@ void LatteTiming_HandleTimedVsync()
 	uint64 currentTimer = HighResolutionTimer::now().getTick();
 	if( currentTimer >= LatteGPUState.timer_nextVSync )
 	{
+		if (coreinit::OSIsSchedulerPaused())
+			LatteRenderTarget_RedrawLastFrame();
 		if(!LatteTiming_IsUsingHostDrivenVSync())
 			LatteTiming_signalVsync();
 		// even if vsync is delegated to the host device, we still use this virtual vsync timer to check finished states

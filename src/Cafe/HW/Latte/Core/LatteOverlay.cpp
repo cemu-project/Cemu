@@ -11,6 +11,7 @@
 #include "imgui/imgui_extension.h"
 
 #include "input/InputManager.h"
+#include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
 #include "util/SystemInfo/SystemInfo.h"
 
 #include <cinttypes>
@@ -135,6 +136,18 @@ void LatteOverlay_RenderNotifications(ImVec2& position, ImVec2& pivot, sint32 di
 
 	const ImVec4 color = ImGui::ColorConvertU32ToFloat4(config.notification.text_color);
 	ImGui::PushStyleColor(ImGuiCol_Text, color);
+
+	if (coreinit::OSIsSchedulerPaused())
+	{
+		ImGui::SetNextWindowPos(position, ImGuiCond_Always, pivot);
+		ImGui::SetNextWindowBgAlpha(kBackgroundAlpha);
+		if (ImGui::Begin("Paused overlay", nullptr, kPopupFlags))
+		{
+			ImGui::TextUnformatted("Paused");
+			position.y += (ImGui::GetWindowSize().y + 10.0f) * direction;
+		}
+		ImGui::End();
+	}
 
 	// selected controller profiles in the beginning
 	if (config.notification.controller_profiles)

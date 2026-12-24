@@ -97,10 +97,10 @@ private:
 	bool m_screen_active_toggle = false;
 	uint32be m_last_holdvalue = 0;
 
-	std::chrono::high_resolution_clock::time_point m_last_hold_change{}, m_last_pulse{};
+	std::chrono::steady_clock::time_point m_last_hold_change{}, m_last_pulse{};
 
 	std::mutex m_rumble_mutex;
-	std::chrono::high_resolution_clock::time_point m_last_rumble_check{};
+	std::chrono::steady_clock::time_point m_last_rumble_check{};
 	std::queue<std::vector<bool>> m_rumble_queue;
 	uint8 m_parser = 0;
 

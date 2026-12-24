@@ -7,6 +7,8 @@
 #include "input/InputManager.h"
 #include "Cafe/HW/Latte/Core/Latte.h"
 #include "Cafe/CafeSystem.h"
+#include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
+#include "Cafe/HostTime.h"
 
 enum ControllerVPADMapping2 : uint32
 {
@@ -111,7 +113,7 @@ void VPADController::VPADRead(VPADStatus_t& status, const BtnRepeat& repeat)
 		status.hold |= VPAD_STICK_R_UP;
 
 	// button repeat
-	const auto now = std::chrono::high_resolution_clock::now();
+	const auto now = HostTime::Now();
 	uint32 currentHold = status.hold;
 	if (currentHold != m_last_holdvalue)
 	{
@@ -150,7 +152,7 @@ void VPADController::update()
 {
 	EmulatedController::update();
 
-	if (!CafeSystem::IsTitleRunning())
+	if (!CafeSystem::IsTitleRunning() || coreinit::OSIsSchedulerPaused())
 		return;
 
 	std::unique_lock lock(m_rumble_mutex);
@@ -164,7 +166,7 @@ void VPADController::update()
 		return;
 	}
 
-	const auto tick = now_cached();
+	const auto tick = HostTime::Now();
 	if (std::chrono::duration_cast<std::chrono::milliseconds>(tick - m_last_rumble_check).count() < 1000 / 60)
 		return;
 

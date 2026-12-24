@@ -1,5 +1,6 @@
 #include "Cafe/OS/libs/snd_core/ax.h"
 #include "Cafe/OS/libs/snd_core/ax_internal.h"
+#include "Cafe/HostTime.h"
 #include "audio/IAudioAPI.h"
 #include "config/CemuConfig.h"
 #include "Common/CafeStaticVar.h"
@@ -498,10 +499,10 @@ namespace snd_core
 		// s_last_check is always set to the timestamp at the time of firing
 		// it's used to enforce the minimum wait delay (we want to avoid calling AX update in quick succession because other threads may need to do work first) 
 
-		static auto s_ax_interval_timer = now_cached() - kWaitDuration;
-		static auto s_last_check = now_cached();
+		static auto s_ax_interval_timer = HostTime::Now() - kWaitDuration;
+		static auto s_last_check = HostTime::Now();
 
-		const auto now = now_cached();
+		const auto now = HostTime::Now();
 		const auto diff = (now - s_ax_interval_timer);
 
 		if (diff < wait_duration)

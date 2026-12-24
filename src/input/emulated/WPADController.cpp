@@ -1,5 +1,6 @@
 #include <api/Controller.h>
 #include "input/emulated/WPADController.h"
+#include "Cafe/HostTime.h"
 
 #include "input/emulated/ClassicController.h"
 #include "input/emulated/ProController.h"
@@ -213,7 +214,7 @@ void WPADController::KPADRead(KPADStatus_t& status, const BtnRepeat& repeat)
 	m_homebutton_down |= is_home_down();
 	
 	// button repeat
-	const auto now = std::chrono::steady_clock::now();
+	const auto now = HostTime::Now();
 	if (*hold != m_last_holdvalue)
 	{
 		m_last_hold_change = m_last_pulse = now;

@@ -66,6 +66,19 @@ struct LatteGPUState_t
 			std::atomic<uint32> flipExecuteCount;
 		}screen[2];
 	}osScreen;
+	struct
+	{
+		bool valid;
+		MPTR colorBufferPtr;
+		uint32 width;
+		uint32 height;
+		uint32 sliceIndex;
+		uint32 format;
+		uint32 pitch;
+		Latte::E_HWTILEMODE tilemode;
+		uint32 swizzle;
+		uint32 renderTarget;
+	}lastScanBufferCopy[2];
 };
 
 extern LatteGPUState_t LatteGPUState;
@@ -107,6 +120,7 @@ void LatteRenderTarget_copyToBackbuffer(LatteTextureView* textureView, bool isPa
 void LatteRenderTarget_GetCurrentVirtualViewportSize(sint32* viewportWidth, sint32* viewportHeight);
 
 void LatteRenderTarget_itHLESwapScanBuffer();
+void LatteRenderTarget_RedrawLastFrame();
 void LatteRenderTarget_itHLEClearColorDepthStencil(uint32 clearMask, MPTR colorBufferMPTR, Latte::E_GX2SURFFMT colorBufferFormat, Latte::E_HWTILEMODE colorBufferTilemode, uint32 colorBufferWidth, uint32 colorBufferHeight, uint32 colorBufferPitch, uint32 colorBufferViewFirstSlice, uint32 colorBufferViewNumSlice, MPTR depthBufferMPTR, Latte::E_GX2SURFFMT depthBufferFormat, Latte::E_HWTILEMODE depthBufferTileMode, sint32 depthBufferWidth, sint32 depthBufferHeight, sint32 depthBufferPitch, sint32 depthBufferViewFirstSlice, sint32 depthBufferViewNumSlice, float r, float g, float b, float a, float clearDepth, uint32 clearStencil);
 void LatteRenderTarget_itHLECopyColorBufferToScanBuffer(MPTR colorBufferPtr, uint32 colorBufferWidth, uint32 colorBufferHeight, uint32 colorBufferSliceIndex, uint32 colorBufferFormat, uint32 colorBufferPitch, Latte::E_HWTILEMODE colorBufferTilemode, uint32 colorBufferSwizzle, uint32 renderTarget);
 
