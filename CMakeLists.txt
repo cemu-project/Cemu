@@ -52,6 +52,8 @@ if (ENABLE_VCPKG)
 	set(CMAKE_FIND_PACKAGE_PREFER_CONFIG TRUE)
 	if (WIN32)
 		set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
+		# workaround for a potential vcpkg bug (#47108)
+		set(VCPKG_HOST_TRIPLET "x64-windows" CACHE STRING "vcpkg host triplet")
 	endif()
 endif()
 
