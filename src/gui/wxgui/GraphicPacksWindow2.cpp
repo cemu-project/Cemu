@@ -551,10 +551,9 @@ void GraphicPacksWindow2::OnTreeChoiceChanged(wxTreeEvent& event)
 	{
 		if (state)
 		{
-			GraphicPack2::ActivateGraphicPack(graphic_pack);
-			if (!requiresRestart)
+			if (GraphicPack2::ActivateGraphicPack(graphic_pack) && !requiresRestart)
 			{
-				ReloadPack(graphic_pack);
+				DeleteShadersFromRuntimeCache(graphic_pack);
 				m_graphic_pack_tree->SetItemTextColour(item, m_activated_colour);
 			}
 		}
