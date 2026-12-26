@@ -10,6 +10,7 @@
 #include "Cafe/OS/libs/coreinit/coreinit_Time.h"
 #include "Cafe/OS/libs/vpad/vpad.h"
 #include "OS/libs/coreinit/coreinit_DynLoad.h"
+#include "input/emulated/WPADController.h"
 
 namespace nn
 {
@@ -349,8 +350,30 @@ namespace erreula
 
 	void ErrEulaCalc(ControllerInfo_t* controllerInfo)
 	{
-		if(g_errEula.errEulaInstance)
-			g_errEula.errEulaInstance->DoCalc();
+		if (!g_errEula.errEulaInstance)
+			return;
+		g_errEula.errEulaInstance->DoCalc();
+		if (!controllerInfo || g_errEula.errEulaInstance->GetState() != ErrEulaState::Visible ||
+			g_errEula.errEulaInstance->IsDecideSelectButtonError() ||
+			g_errEula.currentDialog.errorType == ErrorDialogType::TextTwoButton)
+			return;
+		bool confirmPressed = false;
+		if (VPADStatus_t* vpad = controllerInfo->vpadStatus.GetPtr(); vpad && vpad->vpadErr == 0)
+			confirmPressed |= ((uint32)vpad->trig & 0x8000) != 0; // VPAD_BUTTON_A
+		for (sint32 i = 0; i < 4 && !confirmPressed; i++)
+		{
+			if (KPADStatus_t* kpad = controllerInfo->kpadStatus[i].GetPtr(); kpad && kpad->wpadErr == WPAD_ERR_NONE)
+			{
+				if (kpad->devType == kWAPDevURCC)
+					confirmPressed |= ((uint32)kpad->ex_status.uc.trig & kProButton_A) != 0;
+				else if (kpad->devType == kWAPDevClassic || kpad->devType == kWAPDevMPLSClassic)
+					confirmPressed |= ((uint32)kpad->ex_status.cl.trig & kCLButton_A) != 0;
+				else
+					confirmPressed |= ((uint32)kpad->trig & kWPADButton_A) != 0;
+			}
+		}
+		if (confirmPressed)
+			g_errEula.errEulaInstance->SetButtonSelection(ErrEulaInstance::BUTTON_SELECTION::LEFT);
 	}
 
 	void render(bool mainWindow)
