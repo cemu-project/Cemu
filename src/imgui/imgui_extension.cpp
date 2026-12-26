@@ -161,6 +161,8 @@ void ImGui_UpdateWindowInformation(bool mainWindow)
 
 	// printf("%f %f %d\n", io.MousePos.x, io.MousePos.y, io.MouseDown[0]);
 
+	std::memset(io.NavInputs, 0, sizeof(io.NavInputs));
+
 	for (auto i = 0; i < InputManager::kMaxController; ++i)
 	{
 		const auto controller = instance.get_controller(i);
