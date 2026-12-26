@@ -2549,13 +2549,8 @@ void MainWindow::RecreateMenu()
 	// help menu
 	wxMenu* helpMenu = new wxMenu();
 	m_check_update_menu = helpMenu->Append(MAINFRAME_MENU_ID_HELP_UPDATE, _("&Check for updates"));
-#if BOOST_OS_LINUX
-	if (!std::getenv("APPIMAGE")) {
+	if (!CemuUpdateWindow::IsUpdateSupported())
 		m_check_update_menu->Enable(false);
-	}
-#elif BOOST_OS_BSD // BSD users must update from source so disable update checks
-	m_check_update_menu->Enable(false);
-#endif
 	helpMenu->AppendSeparator();
 	helpMenu->Append(MAINFRAME_MENU_ID_HELP_ABOUT, _("&About Cemu"));
 

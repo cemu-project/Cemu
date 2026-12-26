@@ -188,9 +188,17 @@ static std::string GetPlatformUpdateIdentifier()
 	return identifier;
 }
 
+bool CemuUpdateWindow::IsUpdateSupported()
+{
+	return !GetPlatformUpdateIdentifier().empty();
+}
+
 // returns true if update is available and sets output parameters
 bool CemuUpdateWindow::QueryUpdateInfo(std::string& downloadUrlOut, std::string& changelogUrlOut, std::array<uint8, 32>& fileSha256Out)
 {
+	std::string platformIdentifier = GetPlatformUpdateIdentifier();
+	if (platformIdentifier.empty())
+		return false;
 	std::string rdString = GenerateSecureRandomString();
 	if (rdString.empty())
 		return false;
@@ -198,10 +206,6 @@ bool CemuUpdateWindow::QueryUpdateInfo(std::string& downloadUrlOut, std::string&
 	std::string urlStr("https://cemu.info/api2/version.php?v=");
 	auto* curl = curl_easy_init();
 	urlStr.append(CurlUrlEscape(curl, BUILD_VERSION_STRING));
-
-	std::string platformIdentifier = GetPlatformUpdateIdentifier();
-	if (platformIdentifier.empty())
-		return false;
 
 	urlStr.append("&platform=");
 	urlStr.append(platformIdentifier);

@@ -15,6 +15,7 @@ public:
 	CemuUpdateWindow(wxWindow* parent);
 	~CemuUpdateWindow();
 
+	static bool IsUpdateSupported();
 	static std::future<bool> IsUpdateAvailableAsync();
 
 private:

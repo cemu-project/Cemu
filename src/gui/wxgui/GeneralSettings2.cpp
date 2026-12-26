@@ -2,6 +2,7 @@
 #include "wxgui/wxgui.h"
 #include "wxgui/GeneralSettings2.h"
 #include "wxgui/CemuApp.h"
+#include "wxgui/CemuUpdateWindow.h"
 #include "wxgui/helpers/wxControlObject.h"
 
 #include "util/helpers/helpers.h"
@@ -264,13 +265,11 @@ wxPanel* GeneralSettings2::AddGeneralPage(wxNotebook* notebook)
 			m_receive_untested_releases = new wxCheckBox(box, wxID_ANY, _("Receive untested updates"));
 			m_receive_untested_releases->SetToolTip(_("When checking for updates, include brand new and untested releases. These may contain bugs!"));
 			third_row->Add(m_receive_untested_releases, 0, botflag, 5);
-#if BOOST_OS_LINUX
-			if (!std::getenv("APPIMAGE")) {
+			if (!CemuUpdateWindow::IsUpdateSupported())
+			{
 				m_auto_update->Disable();
+				m_auto_update->SetToolTip(_("Auto-updating is not supported for this platform or release type"));
 			}
-#elif BOOST_OS_BSD // BSD users must update from source so disable auto updates
-			m_auto_update->Disable();
-#endif
 
 			box_sizer->Add(third_row, 0, wxEXPAND, 5);
 		}
@@ -1123,7 +1122,8 @@ void GeneralSettings2::StoreConfig()
 
 	wxGuiConfig.use_discord_presence = m_discord_presence->IsChecked();
 	wxGuiConfig.fullscreen_menubar = m_fullscreen_menubar->IsChecked();
-	wxGuiConfig.check_update = m_auto_update->IsChecked();
+	if (m_auto_update->IsEnabled())
+		wxGuiConfig.check_update = m_auto_update->IsChecked();
 	wxGuiConfig.save_screenshot = m_save_screenshot->IsChecked();
 	wxGuiConfig.receive_untested_updates = m_receive_untested_releases->IsChecked();
 #if BOOST_OS_LINUX && defined(ENABLE_FERAL_GAMEMODE)
@@ -1887,7 +1887,7 @@ void GeneralSettings2::ApplyConfig()
 	m_discord_presence->SetValue(wxGUIconfig.use_discord_presence);
 	m_fullscreen_menubar->SetValue(wxGUIconfig.fullscreen_menubar);
 
-	m_auto_update->SetValue(wxGUIconfig.check_update);
+	m_auto_update->SetValue(m_auto_update->IsEnabled() && wxGUIconfig.check_update);
 	m_receive_untested_releases->SetValue(wxGUIconfig.receive_untested_updates);
 	m_save_screenshot->SetValue(wxGUIconfig.save_screenshot);
 

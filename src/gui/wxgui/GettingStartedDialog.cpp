@@ -10,6 +10,7 @@
 #include "config/ActiveSettings.h"
 #include "wxCemuConfig.h"
 #include "wxgui/CemuApp.h"
+#include "wxgui/CemuUpdateWindow.h"
 #include "wxgui/DownloadGraphicPacksWindow.h"
 #include "wxgui/GraphicPacksWindow2.h"
 #include "wxgui/input/InputSettings2.h"
@@ -172,11 +173,11 @@ wxPanel* GettingStartedDialog::CreatePage2()
 
 		m_page2.updateCheckbox = new wxCheckBox(sizer->GetStaticBox(), wxID_ANY, _("Automatically check for updates"));
 		option_sizer->Add(m_page2.updateCheckbox, 0, wxALL, 5);
-#if BOOST_OS_LINUX 
-		if (!std::getenv("APPIMAGE")) {
+		if (!CemuUpdateWindow::IsUpdateSupported())
+		{
 			m_page2.updateCheckbox->Disable();
-		} 
-#endif
+			m_page2.updateCheckbox->SetToolTip(_("Auto-updating is not supported for this platform or release type"));
+		}
 		sizer->Add(option_sizer, 1, wxEXPAND, 5);
 		page2_sizer->Add(sizer, 0, wxALL | wxEXPAND, 5);
 	}
@@ -207,7 +208,7 @@ void GettingStartedDialog::ApplySettings()
 {
 	auto& config = GetWxGUIConfig();
 	m_page2.fullscreenCheckbox->SetValue(config.fullscreen.GetValue());
-	m_page2.updateCheckbox->SetValue(config.check_update.GetValue());
+	m_page2.updateCheckbox->SetValue(m_page2.updateCheckbox->IsEnabled() && config.check_update.GetValue());
 	m_page2.separateCheckbox->SetValue(config.pad_open.GetValue());
 }
 
@@ -228,7 +229,8 @@ void GettingStartedDialog::OnClose(wxCloseEvent& event)
 
 	auto& wxGUIConfig = GetWxGUIConfig();
 	wxGUIConfig.fullscreen = m_page2.fullscreenCheckbox->GetValue();
-	wxGUIConfig.check_update = m_page2.updateCheckbox->GetValue();
+	if (m_page2.updateCheckbox->IsEnabled())
+		wxGUIConfig.check_update = m_page2.updateCheckbox->GetValue();
 	wxGUIConfig.pad_open = m_page2.separateCheckbox->GetValue();
 
 	auto& config = GetConfig();
