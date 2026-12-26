@@ -1324,6 +1324,17 @@ void GeneralSettings2::ValidateConfig()
 	GetConfigHandle().Load();
 
 	auto& data = GetConfigHandle().data();
+	if ((size_t)data.audio_api >= IAudioAPI::AudioAPIEnd || !IAudioAPI::IsAudioAPIAvailable((IAudioAPI::AudioAPI)data.audio_api))
+	{
+		for (sint32 i = 0; i < IAudioAPI::AudioAPIEnd; ++i)
+		{
+			if (IAudioAPI::IsAudioAPIAvailable((IAudioAPI::AudioAPI)i))
+			{
+				data.audio_api = i;
+				break;
+			}
+		}
+	}
 	// todo
 	//data.fullscreen_scaling = min(max(data.fullscreen_scaling,))
 }
@@ -1437,13 +1448,28 @@ void GeneralSettings2::UpdateAudioDeviceList()
 	m_input_device->Append(_("Disabled"));
 	m_portal_device->Append(_("Disabled"));
 
-	const auto audio_api = (IAudioAPI::AudioAPI)GetConfig().audio_api;
-	const auto devices = IAudioAPI::GetDevices(audio_api);
-	for (auto& device : devices)
+	auto audio_api = (IAudioAPI::AudioAPI)GetConfig().audio_api;
+	if ((size_t)audio_api >= IAudioAPI::AudioAPIEnd || !IAudioAPI::IsAudioAPIAvailable(audio_api))
 	{
-		m_tv_device->Append(device->GetName(), new wxDeviceDescription(device));
-		m_pad_device->Append(device->GetName(), new wxDeviceDescription(device));
-		m_portal_device->Append(device->GetName(), new wxDeviceDescription(device));
+		audio_api = IAudioAPI::AudioAPIEnd;
+		for (sint32 i = 0; i < IAudioAPI::AudioAPIEnd; ++i)
+		{
+			if (IAudioAPI::IsAudioAPIAvailable((IAudioAPI::AudioAPI)i))
+			{
+				audio_api = (IAudioAPI::AudioAPI)i;
+				break;
+			}
+		}
+	}
+	if (audio_api != IAudioAPI::AudioAPIEnd)
+	{
+		const auto devices = IAudioAPI::GetDevices(audio_api);
+		for (auto& device : devices)
+		{
+			m_tv_device->Append(device->GetName(), new wxDeviceDescription(device));
+			m_pad_device->Append(device->GetName(), new wxDeviceDescription(device));
+			m_portal_device->Append(device->GetName(), new wxDeviceDescription(device));
+		}
 	}
 
 	const auto input_audio_api = IAudioInputAPI::Cubeb; //(IAudioAPI::AudioAPI)GetConfig().input_audio_api;
@@ -2142,7 +2168,8 @@ void GeneralSettings2::UpdateAudioDevice()
 				try
 				{
 					g_tvAudio = IAudioAPI::CreateDevice((IAudioAPI::AudioAPI)config.audio_api, description->GetDescription(), 48000, channels, snd_core::AX_SAMPLES_PER_3MS_48KHZ * AX_FRAMES_PER_GROUP, 16);
-					g_tvAudio->SetVolume(m_tv_volume->GetValue());
+					if (g_tvAudio)
+						g_tvAudio->SetVolume(m_tv_volume->GetValue());
 				}
 				catch (std::runtime_error& ex)
 				{
@@ -2179,7 +2206,8 @@ void GeneralSettings2::UpdateAudioDevice()
 				try
 				{
 					g_padAudio = IAudioAPI::CreateDevice((IAudioAPI::AudioAPI)config.audio_api, description->GetDescription(), 48000, channels, snd_core::AX_SAMPLES_PER_3MS_48KHZ * AX_FRAMES_PER_GROUP, 16);
-					g_padAudio->SetVolume(m_pad_volume->GetValue());
+					if (g_padAudio)
+						g_padAudio->SetVolume(m_pad_volume->GetValue());
 				}
 				catch (std::runtime_error& ex)
 				{
@@ -2249,7 +2277,8 @@ void GeneralSettings2::UpdateAudioDevice()
 				try
 				{
 					g_portalAudio = IAudioAPI::CreateDevice((IAudioAPI::AudioAPI)config.audio_api, description->GetDescription(), 8000, 1, 32, 16);
-					g_portalAudio->SetVolume(m_portal_volume->GetValue());
+					if (g_portalAudio)
+						g_portalAudio->SetVolume(m_portal_volume->GetValue());
 				}
 				catch (std::runtime_error& ex)
 				{

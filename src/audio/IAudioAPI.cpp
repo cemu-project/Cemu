@@ -106,11 +106,26 @@ AudioAPIPtr IAudioAPI::CreateDeviceFromConfig(AudioType type, sint32 rate, sint3
 
 AudioAPIPtr IAudioAPI::CreateDeviceFromConfig(AudioType type, sint32 rate, sint32 channels, sint32 samples_per_block, sint32 bits_per_sample)
 {
+	static_assert(IAudioAPI::Cubeb == 3);
 	AudioAPIPtr audioAPIDev;
 
 	auto& config = GetConfig();
 
-	const auto audio_api = (IAudioAPI::AudioAPI)config.audio_api;
+	auto audio_api = (IAudioAPI::AudioAPI)config.audio_api;
+	if ((size_t)audio_api >= IAudioAPI::AudioAPIEnd || !IAudioAPI::IsAudioAPIAvailable(audio_api))
+	{
+		audio_api = IAudioAPI::AudioAPIEnd;
+		for (sint32 i = 0; i < IAudioAPI::AudioAPIEnd; ++i)
+		{
+			if (IAudioAPI::IsAudioAPIAvailable((IAudioAPI::AudioAPI)i))
+			{
+				audio_api = (IAudioAPI::AudioAPI)i;
+				break;
+			}
+		}
+	}
+	if (audio_api == IAudioAPI::AudioAPIEnd)
+		return {};
 	auto selectedDevice = GetDeviceFromType(type);
 
 	if (selectedDevice.empty())
