@@ -208,6 +208,7 @@ bool ClassicController::set_default_mapping(const std::shared_ptr<ControllerBase
 				{kButtonId_StickR_Right, kRotationXP},
 			};
 		}
+		break;
 	}
 #endif
 	case InputAPI::XInput:

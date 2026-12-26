@@ -116,3 +116,18 @@ void ClassicControllerInputPanel::add_button_row(wxGridBagSizer *sizer, sint32 r
 	bind_hotkey_events(text_ctrl);
 	sizer->Add(text_ctrl, wxGBPosition(row, column + 1), wxDefaultSpan, wxALL | wxEXPAND, 5);
 }
+
+void ClassicControllerInputPanel::on_timer(const EmulatedControllerPtr& emulated_controller,
+	const ControllerPtr& controller_base)
+{
+	InputPanel::on_timer(emulated_controller, controller_base);
+
+	if (emulated_controller)
+	{
+		const auto axis = emulated_controller->get_axis();
+		const auto rotation = emulated_controller->get_rotation();
+
+		m_left_draw->SetAxisValue(axis);
+		m_right_draw->SetAxisValue(rotation);
+	}
+}
