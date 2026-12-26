@@ -51,7 +51,8 @@ if ! GITVERSION="$(git rev-parse --short HEAD 2>/dev/null)"; then
 fi
 echo "Cemu Version Cemu-${GITVERSION}"
 
-rm AppDir/usr/lib/libwayland-client.so.0
+rm -f AppDir/usr/lib/libwayland-client.so.0 AppDir/usr/lib/libwayland-cursor.so.0 AppDir/usr/lib/libwayland-egl.so.1
+sed -i '/export GDK_BACKEND=x11/d' AppDir/apprun-hooks/linuxdeploy-plugin-gtk.sh
 echo -e "export LC_ALL=C\nexport FONTCONFIG_PATH=/etc/fonts" >> AppDir/apprun-hooks/linuxdeploy-plugin-gtk.sh
 VERSION="${GITVERSION}" ./mkappimage.AppImage --appimage-extract-and-run "${GITHUB_WORKSPACE}"/AppDir
 
