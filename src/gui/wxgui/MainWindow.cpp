@@ -755,8 +755,17 @@ void MainWindow::OnNFCMenu(wxCommandEvent& event)
 {
 	if (event.GetId() == MAINFRAME_MENU_ID_NFC_TOUCH_NFC_FILE)
 	{
+		wxString defaultDir;
+		const auto& recentNfc = GetWxGUIConfig().recent_nfc_files;
+		if (!recentNfc.empty())
+		{
+			std::error_code ec;
+			const fs::path parentDir = _utf8ToPath(recentNfc.front()).parent_path();
+			if (fs::is_directory(parentDir, ec))
+				defaultDir = wxHelper::FromPath(parentDir);
+		}
 		wxFileDialog
-			openFileDialog(this, _("Open file to load"), "", "",
+			openFileDialog(this, _("Open file to load"), defaultDir, "",
 				"All NFC files (bin, dat, nfc)|*.bin;*.dat;*.nfc|All files (*.*)|*", wxFD_OPEN | wxFD_FILE_MUST_EXIST); // TRANSLATE
 		if (openFileDialog.ShowModal() == wxID_CANCEL || openFileDialog.GetPath().IsEmpty())
 			return;
