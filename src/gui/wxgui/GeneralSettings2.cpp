@@ -2451,14 +2451,15 @@ void GeneralSettings2::OnShowOnlineValidator(wxCommandEvent& event)
 
 	wxString err;
 	err << _("The following error(s) have been found:") << '\n';
+	const std::string userDataDir = _pathToUtf8(ActiveSettings::GetUserDataPath());
 
 	if (validator.otp == OnlineValidator::FileState::Missing)
-		err << _("otp.bin missing in Cemu directory") << '\n';
+		err << formatWxString(_("otp.bin missing in Cemu data directory ({})"), userDataDir) << '\n';
 	else if(validator.otp == OnlineValidator::FileState::Corrupted)
 		err << _("otp.bin is invalid") << '\n';
 
 	if (validator.seeprom == OnlineValidator::FileState::Missing)
-		err << _("seeprom.bin missing in Cemu directory") << '\n';
+		err << formatWxString(_("seeprom.bin missing in Cemu data directory ({})"), userDataDir) << '\n';
 	else if(validator.seeprom == OnlineValidator::FileState::Corrupted)
 		err << _("seeprom.bin is invalid") << '\n';
 
