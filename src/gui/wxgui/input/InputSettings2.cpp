@@ -214,11 +214,7 @@ wxWindow* InputSettings2::initialize_page(size_t index)
 
 		auto* econtroller_box = new wxComboBox(page, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0, nullptr, wxCB_READONLY);
 		econtroller_box->SetMinSize(wxSize(200, -1));
-		econtroller_box->Bind(wxEVT_COMBOBOX_DROPDOWN, &InputSettings2::on_emulated_controller_dropdown, this);
 		econtroller_box->Bind(wxEVT_COMBOBOX, &InputSettings2::on_emulated_controller_selected, this);
-
-		econtroller_box->AppendString(_("Disabled"));
-		econtroller_box->SetSelection(0);
 
 		sizer->Add(econtroller_box, wxGBPosition(2, 1), wxDefaultSpan, wxALIGN_CENTER_VERTICAL | wxALL | wxEXPAND, 5);
 		page_data.m_emulated_controller = econtroller_box;
@@ -349,13 +345,26 @@ void InputSettings2::update_state()
 	auto has_controllers = false;
 
 	// update emulated
+	const auto [vpad_count, wpad_count] = InputManager::instance().get_controller_count();
+	const bool is_gamepad_selected = emulated_controller && emulated_controller->type() == EmulatedController::Type::VPAD;
+	const bool is_wpad_selected = emulated_controller && !is_gamepad_selected;
+	page_data.m_emulated_controller->Clear();
+	page_data.m_emulated_controller->AppendString(_("Disabled"));
+	if (vpad_count < InputManager::kMaxVPADControllers || is_gamepad_selected)
+		page_data.m_emulated_controller->AppendString(wxString::FromUTF8(EmulatedController::type_to_string(EmulatedController::Type::VPAD)));
+	if (wpad_count < InputManager::kMaxWPADControllers || is_wpad_selected)
+	{
+		page_data.m_emulated_controller->AppendString(wxString::FromUTF8(EmulatedController::type_to_string(EmulatedController::Type::Pro)));
+		page_data.m_emulated_controller->AppendString(wxString::FromUTF8(EmulatedController::type_to_string(EmulatedController::Type::Classic)));
+		page_data.m_emulated_controller->AppendString(wxString::FromUTF8(EmulatedController::type_to_string(EmulatedController::Type::Wiimote)));
+	}
+
 	if(emulated_controller)
 	{
 		has_controllers = !emulated_controller->get_controllers().empty();
 
 		const auto emulated_type = emulated_controller->type();
-		int index = page_data.m_emulated_controller->Append(wxString::FromUTF8(emulated_controller->type_to_string(emulated_type)));
-		page_data.m_emulated_controller->SetSelection(index);
+		page_data.m_emulated_controller->SetStringSelection(wxString::FromUTF8(emulated_controller->type_to_string(emulated_type)));
 
 		const auto controller_selection = page_data.m_controllers->GetStringSelection();
 		page_data.m_controllers->Clear();
@@ -376,7 +385,7 @@ void InputSettings2::update_state()
 	}
 	else
 	{
-		page_data.m_emulated_controller->SetValue(_("Disabled"));
+		page_data.m_emulated_controller->SetSelection(0);
 	}
 
 	ControllerPtr controller;
@@ -749,41 +758,6 @@ void InputSettings2::on_emulated_controller_selected(wxCommandEvent& event)
 	}
 
 	update_state();
-}
-
-void InputSettings2::on_emulated_controller_dropdown(wxCommandEvent& event)
-{
-	auto* emulated_controllers = dynamic_cast<wxComboBox*>(event.GetEventObject());
-	wxASSERT(emulated_controllers);
-
-	wxWindowUpdateLocker lock(emulated_controllers);
-
-	bool is_gamepad_selected = false;
-	bool is_wpad_selected = false;
-	const auto selected = emulated_controllers->GetSelection();
-	const auto selected_value = emulated_controllers->GetStringSelection();
-	if(selected != wxNOT_FOUND)
-	{
-		is_gamepad_selected = selected_value == wxString::FromUTF8(EmulatedController::type_to_string(EmulatedController::Type::VPAD));
-		is_wpad_selected = !is_gamepad_selected && selected != 0;
-	}
-
-	const auto [vpad_count, wpad_count] = InputManager::instance().get_controller_count();
-
-	emulated_controllers->Clear();
-	emulated_controllers->AppendString(_("Disabled"));
-
-	if (vpad_count < InputManager::kMaxVPADControllers || is_gamepad_selected)
-		emulated_controllers->Append(wxString::FromUTF8(EmulatedController::type_to_string(EmulatedController::Type::VPAD)));
-
-	if (wpad_count < InputManager::kMaxWPADControllers || is_wpad_selected)
-	{
-		emulated_controllers->AppendString(wxString::FromUTF8(EmulatedController::type_to_string(EmulatedController::Type::Pro)));
-		emulated_controllers->AppendString(wxString::FromUTF8(EmulatedController::type_to_string(EmulatedController::Type::Classic)));
-		emulated_controllers->AppendString(wxString::FromUTF8(EmulatedController::type_to_string(EmulatedController::Type::Wiimote)));
-	}
-
-	emulated_controllers->SetStringSelection(selected_value);
 }
 
 void InputSettings2::on_controller_selected(wxCommandEvent& event)

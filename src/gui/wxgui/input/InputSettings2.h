@@ -53,7 +53,6 @@ private:
 	void on_profile_delete(wxCommandEvent& event);
 
 	void on_emulated_controller_selected(wxCommandEvent& event);
-	void on_emulated_controller_dropdown(wxCommandEvent& event);
 
 	void on_controller_selected(wxCommandEvent& event);
 	void on_controller_dropdown(wxCommandEvent& event);
