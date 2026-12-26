@@ -14,7 +14,13 @@
     {
       "name": "sdl3",
       "default-features": false,
-      "features": ["libusb"]
+      "features": [
+        "libusb",
+        {
+          "name": "udev",
+          "platform": "linux"
+        }
+      ]
     },
     "boost-tokenizer",
     "boost-container",
