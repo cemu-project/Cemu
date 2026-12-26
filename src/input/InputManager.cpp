@@ -294,11 +294,11 @@ bool InputManager::save(size_t player_index, std::string_view filename)
 		// settings
 		const auto& settings = controller->get_settings();
 
-		if (controller->has_motion())
+		if (controller->has_motion() || settings.motion)
 			controller_node.append_child("motion").append_child(pugi::node_pcdata).set_value(
 				fmt::format("{}", settings.motion).c_str());
 
-		if (controller->has_rumble())
+		if (controller->has_rumble() || settings.rumble > 0.0f)
 			controller_node.append_child("rumble").append_child(pugi::node_pcdata).set_value(
 				fmt::format("{}", settings.rumble).c_str());
 
