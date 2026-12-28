@@ -6,7 +6,6 @@
 #include "util/highresolutiontimer/HighResolutionTimer.h"
 #include "config/CemuConfig.h"
 #include "Cafe/CafeSystem.h"
-#include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
 
 sint32 s_customVsyncFrequency = -1;
 
@@ -82,7 +81,7 @@ void LatteTiming_signalVsync()
 
 	if (!LatteGPUState.gx2InitCalled)
 		return;
-	if (coreinit::OSIsSchedulerPaused())
+	if (CafeSystem::IsTitlePaused())
 		return;
 	s_vsyncIntervalCounter++;
 	uint32 swapInterval = 1;
@@ -162,7 +161,7 @@ void LatteTiming_HandleTimedVsync()
 	uint64 currentTimer = HighResolutionTimer::now().getTick();
 	if( currentTimer >= LatteGPUState.timer_nextVSync )
 	{
-		if (coreinit::OSIsSchedulerPaused())
+		if (CafeSystem::IsTitlePaused())
 			LatteRenderTarget_RedrawLastFrame();
 		if(!LatteTiming_IsUsingHostDrivenVSync())
 			LatteTiming_signalVsync();

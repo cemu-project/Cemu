@@ -1,7 +1,7 @@
 #include "input/emulated/EmulatedController.h"
 
 #include "input/api/Controller.h"
-#include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
+#include "Cafe/CafeSystem.h"
 
 #if HAS_WIIMOTE
 #include "input/api/Wiimote/NativeWiimoteController.h"
@@ -65,7 +65,7 @@ void EmulatedController::update()
 		controller->update();
 	}
 
-	const bool paused = coreinit::OSIsSchedulerPaused();
+	const bool paused = CafeSystem::IsTitlePaused();
 	if (paused != m_rumblePaused)
 	{
 		m_rumblePaused = paused;
@@ -100,7 +100,7 @@ void EmulatedController::controllers_update_states()
 void EmulatedController::start_rumble()
 {
 	m_rumble = true;
-	if (coreinit::OSIsSchedulerPaused())
+	if (CafeSystem::IsTitlePaused())
 		return;
 	std::shared_lock lock(m_mutex);
 	for (const auto& controller : m_controllers)

@@ -4,7 +4,6 @@
 #include <config/ActiveSettings.h>
 #include "input/InputManager.h"
 #include "Cafe/CafeSystem.h"
-#include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
 #include "Cafe/HW/Latte/Core/Latte.h"
 #include "HotkeySettings.h"
 #include "MainWindow.h"
@@ -204,11 +203,11 @@ void HotkeySettings::Init(MainWindow* mainWindowFrame)
 		{&s_cfgHotkeys.pauseEmulation, [](void) {
 			 if (!CafeSystem::IsTitleRunning())
 				 return;
-			 if (coreinit::OSIsSchedulerPaused())
-				 coreinit::OSSchedulerResume();
+			 if (CafeSystem::IsTitlePaused())
+				 CafeSystem::ResumeTitle();
 			 // pause before first frame could freeze gamepad window
 			 else if (LatteGPUState.frameCounter > 0)
-				 coreinit::OSSchedulerPause();
+				 CafeSystem::PauseTitle();
 			 else
 				 return;
 			 WindowSystem::UpdateWindowTitles(false, false, 0.0);
