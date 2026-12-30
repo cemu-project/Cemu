@@ -633,6 +633,7 @@ private:
 	VkBuffer m_textureReadbackBuffer = VK_NULL_HANDLE;
 	VkDeviceMemory m_textureReadbackBufferMemory = VK_NULL_HANDLE;
 	uint8* m_textureReadbackBufferPtr = nullptr;
+	bool m_textureReadbackRequiresInvalidate = false;
 	uint32 m_textureReadbackBufferWriteIndex = 0;
 
 	// placeholder objects to simulate NULL buffers and textures
@@ -720,6 +721,7 @@ private:
 		VkBuffer bufferQueryResults;
 		VkDeviceMemory memoryQueryResults;
 		uint64* ptrQueryResults;
+		bool requiresInvalidate{false};
 		std::vector<uint16> list_availableQueryIndices;
 	}m_occlusionQueries;
 

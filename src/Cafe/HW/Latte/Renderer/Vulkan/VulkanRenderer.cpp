@@ -863,7 +863,7 @@ VulkanRenderer::VulkanRenderer() : Renderer(RendererAPI::Vulkan)
 	m_uniformVarBufferPtr = (uint8*)bufferPtr;
 
 	// texture readback buffer
-	if (!memoryManager->CreateReadbackBuffer(TEXTURE_READBACK_SIZE, VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_textureReadbackBuffer, m_textureReadbackBufferMemory, bufferPtr))
+	if (!memoryManager->CreateReadbackBuffer(TEXTURE_READBACK_SIZE, VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_textureReadbackBuffer, m_textureReadbackBufferMemory, bufferPtr, m_textureReadbackRequiresInvalidate))
 		UnrecoverableError("Failed to create texture readback buffer");
 	m_textureReadbackBufferPtr = (uint8*)bufferPtr;
 
@@ -872,7 +872,7 @@ VulkanRenderer::VulkanRenderer() : Renderer(RendererAPI::Vulkan)
 	memoryManager->CreateBuffer(LatteStreamout_GetRingBufferSize(), xfbRingBufferUsage, 0, m_xfbRingBuffer, m_xfbRingBufferMemory);
 
 	// occlusion query result buffer
-	if (!memoryManager->CreateReadbackBuffer(OCCLUSION_QUERY_POOL_SIZE * sizeof(uint64), VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_occlusionQueries.bufferQueryResults, m_occlusionQueries.memoryQueryResults, bufferPtr))
+	if (!memoryManager->CreateReadbackBuffer(OCCLUSION_QUERY_POOL_SIZE * sizeof(uint64), VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_occlusionQueries.bufferQueryResults, m_occlusionQueries.memoryQueryResults, bufferPtr, m_occlusionQueries.requiresInvalidate))
 		UnrecoverableError("Failed to create occlusion query result buffer");
 	m_occlusionQueries.ptrQueryResults = (uint64*)bufferPtr;
 
@@ -1242,7 +1242,8 @@ void VulkanRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool pad
 
 	VkBuffer buffer = nullptr;
 	VkDeviceMemory bufferMemory = nullptr;
-	if (!memoryManager->CreateReadbackBuffer(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, buffer, bufferMemory, bufferPtr))
+	bool requiresInvalidate = false;
+	if (!memoryManager->CreateReadbackBuffer(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, buffer, bufferMemory, bufferPtr, requiresInvalidate))
 	{
 		cemuLog_log(LogType::Force, "Screenshot request failed due to failed buffer creation.");
 		if (image)
@@ -1269,8 +1270,14 @@ void VulkanRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool pad
 		barrier_image<TRANSFER_READ, TRANSFER_WRITE | IMAGE_WRITE>(baseImageTex, region.imageSubresource, baseImageTex->GetDefaultLayout());
 	}
 
+	if (requiresInvalidate)
+		barrier_bufferRange<TRANSFER_WRITE, HOST_READ>(buffer, 0, size);
+
 	SubmitCommandBuffer();
 	WaitCommandBufferFinished(GetCurrentCommandBufferId());
+
+	if (requiresInvalidate)
+		memoryManager->InvalidateReadbackMemory(bufferMemory, 0, size);
 
 	bool formatValid = true;
 

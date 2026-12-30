@@ -87,3 +87,10 @@ void LatteTextureReadbackInfoVk::ForceFinish()
 	renderer->WaitCommandBufferFinished(m_associatedCommandBufferId);
 }
 
+uint8* LatteTextureReadbackInfoVk::GetData()
+{
+	const auto renderer = VulkanRenderer::GetInstance();
+	if (renderer->m_textureReadbackRequiresInvalidate)
+		renderer->GetMemoryManager()->InvalidateReadbackMemory(renderer->m_textureReadbackBufferMemory, m_buffer_offset, m_image_size);
+	return m_buffer_ptr + m_buffer_offset;
+}
