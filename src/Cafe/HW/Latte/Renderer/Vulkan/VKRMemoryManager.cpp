@@ -496,15 +496,31 @@ bool VKRMemoryManager::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
 	return true;
 }
 
-bool VKRMemoryManager::CreateReadbackBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buffer, VkDeviceMemory& bufferMemory) const
+bool VKRMemoryManager::CreateReadbackBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buffer, VkDeviceMemory& bufferMemory, void*& mappedPtr) const
 {
+	mappedPtr = nullptr;
 	// cached memory is strongly preferred since CPU reads from uncached memory are slow
-	if (CreateBuffer(size, usage, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, buffer, bufferMemory))
-		return true;
-	if (CreateBuffer(size, usage, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, buffer, bufferMemory))
-		return true;
+	bool isAllocated = CreateBuffer(size, usage, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, buffer, bufferMemory);
+	if (!isAllocated)
+		isAllocated = CreateBuffer(size, usage, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, buffer, bufferMemory);
 	// some drivers (e.g. PanVK) don't expose any cached memory type. Vulkan guarantees that a host visible + coherent type exists for buffers
-	return CreateBuffer(size, usage, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, buffer, bufferMemory);
+	if (!isAllocated)
+		isAllocated = CreateBuffer(size, usage, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, buffer, bufferMemory);
+	if (!isAllocated)
+	{
+		// CreateBuffer can leave stale handles behind on failure
+		buffer = VK_NULL_HANDLE;
+		bufferMemory = VK_NULL_HANDLE;
+		return false;
+	}
+	if (VkResult r = vkMapMemory(m_vkr->GetLogicalDevice(), bufferMemory, 0, VK_WHOLE_SIZE, 0, &mappedPtr); r != VK_SUCCESS)
+	{
+		cemuLog_log(LogType::Force, "Failed to map readback buffer memory (error {})", (sint32)r);
+		DeleteBuffer(buffer, bufferMemory);
+		mappedPtr = nullptr;
+		return false;
+	}
+	return true;
 }
 
 bool VKRMemoryManager::CreateBufferFromHostMemory(void* hostPointer, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory) const

@@ -863,10 +863,8 @@ VulkanRenderer::VulkanRenderer() : Renderer(RendererAPI::Vulkan)
 	m_uniformVarBufferPtr = (uint8*)bufferPtr;
 
 	// texture readback buffer
-	if (!memoryManager->CreateReadbackBuffer(TEXTURE_READBACK_SIZE, VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_textureReadbackBuffer, m_textureReadbackBufferMemory))
-		UnrecoverableError("Failed to allocate texture readback buffer");
-	bufferPtr = nullptr;
-	vkMapMemory(m_logicalDevice, m_textureReadbackBufferMemory, 0, VK_WHOLE_SIZE, 0, &bufferPtr);
+	if (!memoryManager->CreateReadbackBuffer(TEXTURE_READBACK_SIZE, VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_textureReadbackBuffer, m_textureReadbackBufferMemory, bufferPtr))
+		UnrecoverableError("Failed to create texture readback buffer");
 	m_textureReadbackBufferPtr = (uint8*)bufferPtr;
 
 	// transform feedback ringbuffer
@@ -874,10 +872,8 @@ VulkanRenderer::VulkanRenderer() : Renderer(RendererAPI::Vulkan)
 	memoryManager->CreateBuffer(LatteStreamout_GetRingBufferSize(), xfbRingBufferUsage, 0, m_xfbRingBuffer, m_xfbRingBufferMemory);
 
 	// occlusion query result buffer
-	if (!memoryManager->CreateReadbackBuffer(OCCLUSION_QUERY_POOL_SIZE * sizeof(uint64), VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_occlusionQueries.bufferQueryResults, m_occlusionQueries.memoryQueryResults))
-		UnrecoverableError("Failed to allocate occlusion query result buffer");
-	bufferPtr = nullptr;
-	vkMapMemory(m_logicalDevice, m_occlusionQueries.memoryQueryResults, 0, VK_WHOLE_SIZE, 0, &bufferPtr);
+	if (!memoryManager->CreateReadbackBuffer(OCCLUSION_QUERY_POOL_SIZE * sizeof(uint64), VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_occlusionQueries.bufferQueryResults, m_occlusionQueries.memoryQueryResults, bufferPtr))
+		UnrecoverableError("Failed to create occlusion query result buffer");
 	m_occlusionQueries.ptrQueryResults = (uint64*)bufferPtr;
 
 	for (sint32 i = 0; i < OCCLUSION_QUERY_POOL_SIZE; i++)
@@ -1246,9 +1242,9 @@ void VulkanRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool pad
 
 	VkBuffer buffer = nullptr;
 	VkDeviceMemory bufferMemory = nullptr;
-	if (!memoryManager->CreateReadbackBuffer(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, buffer, bufferMemory))
+	if (!memoryManager->CreateReadbackBuffer(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, buffer, bufferMemory, bufferPtr))
 	{
-		cemuLog_log(LogType::Force, "Screenshot request failed due to failed buffer allocation.");
+		cemuLog_log(LogType::Force, "Screenshot request failed due to failed buffer creation.");
 		if (image)
 		{
 			// the blit into the temporary image is already recorded, so it has to finish before the image can be released
@@ -1259,7 +1255,6 @@ void VulkanRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool pad
 		}
 		return;
 	}
-	vkMapMemory(m_logicalDevice, bufferMemory, 0, VK_WHOLE_SIZE, 0, &bufferPtr);
 
 	// if no blit was necessary a barrier still needs to be inserted and slice may not be zero
 	if (dumpImage == baseImage)
