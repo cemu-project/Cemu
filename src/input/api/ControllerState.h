@@ -3,6 +3,9 @@
 #include <glm/vec2.hpp>
 #include "util/helpers/fspinlock.h"
 
+// steady_clock time of the last controller input, read by the play time tracker (iosu_pdm)
+inline std::atomic<std::chrono::steady_clock::rep> g_lastControllerInputTime{0};
+
 enum class PositionVisibility {
 	NONE = 0,
 	FULL = 1,

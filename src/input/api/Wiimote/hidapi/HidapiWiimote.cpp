@@ -31,13 +31,14 @@ std::vector<WiimoteDevicePtr> HidapiWiimote::get_devices() {
     const auto device_enumeration = SDL_hid_enumerate(WIIMOTE_VENDOR_ID, 0x0);
 
     for (auto it = device_enumeration; it != nullptr; it = it->next){
+        cemuLog_log(LogType::InputAPI, "hidapi: Nintendo device {:04x}:{:04x} at {}", it->vendor_id, it->product_id, it->path);
         if (it->product_id != WIIMOTE_PRODUCT_ID && it->product_id != WIIMOTE_MP_PRODUCT_ID)
             continue;
-        if (std::wcscmp(it->product_string, PRO_CONTROLLER_NAME) == 0)
+        if (it->product_string && std::wcscmp(it->product_string, PRO_CONTROLLER_NAME) == 0)
             continue;
         auto dev = SDL_hid_open_path(it->path);
         if (!dev){
-            cemuLog_logDebug(LogType::Force, "Unable to open Wiimote device at {}: {}", it->path, SDL_GetError());
+            cemuLog_log(LogType::InputAPI, "Unable to open Wiimote device at {}: {}", it->path, SDL_GetError());
         }
         else {
             SDL_hid_set_nonblocking(dev, true);
