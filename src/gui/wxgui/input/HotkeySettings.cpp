@@ -3,6 +3,8 @@
 #include "interface/WindowSystem.h"
 #include <config/ActiveSettings.h>
 #include "input/InputManager.h"
+#include "Cafe/CafeSystem.h"
+#include "Cafe/HW/Latte/Core/Latte.h"
 #include "HotkeySettings.h"
 #include "MainWindow.h"
 
@@ -158,6 +160,7 @@ HotkeySettings::HotkeySettings(wxWindow* parent)
 	CreateHotkeyRow(_tr("Toggle fullscreen"), s_cfgHotkeys.toggleFullscreen);
 	CreateHotkeyRow(_tr("Take screenshot"), s_cfgHotkeys.takeScreenshot);
 	CreateHotkeyRow(_tr("Toggle fast-forward"), s_cfgHotkeys.toggleFastForward);
+	CreateHotkeyRow(_tr("Pause emulation"), s_cfgHotkeys.pauseEmulation);
 #ifdef CEMU_DEBUG_ASSERT
 	CreateHotkeyRow(_tr("End emulation"), s_cfgHotkeys.endEmulation);
 #endif
@@ -198,6 +201,18 @@ void HotkeySettings::Init(MainWindow* mainWindowFrame)
 		 }},
 		{&s_cfgHotkeys.toggleFastForward, [](void) {
 			 ActiveSettings::SetTimerShiftFactor((ActiveSettings::GetTimerShiftFactor() < 3) ? 3 : 1);
+		 }},
+		{&s_cfgHotkeys.pauseEmulation, [](void) {
+			 if (!CafeSystem::IsTitleRunning())
+				 return;
+			 if (CafeSystem::IsTitlePaused())
+				 CafeSystem::ResumeTitle();
+			 // pause before first frame could freeze gamepad window
+			 else if (LatteGPUState.frameCounter > 0)
+				 CafeSystem::PauseTitle();
+			 else
+				 return;
+			 WindowSystem::UpdateWindowTitles(false, false, 0.0);
 		 }},
 		{&s_cfgHotkeys.exitApplication, [](void) {
 			auto closeEvent = new wxCloseEvent{wxEVT_CLOSE_WINDOW, s_mainWindow->GetId()};

@@ -111,6 +111,7 @@ protected:
 
 	float get_axis_value(uint64 mapping) const;
 	bool m_rumble = false;
+	bool m_rumblePaused = false;
 
 	struct Mapping
 	{

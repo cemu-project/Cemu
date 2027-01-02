@@ -122,6 +122,9 @@ void WindowSystem::UpdateWindowTitles(bool isIdle, bool isLoading, double fps)
 	const uint64 titleId = CafeSystem::GetForegroundTitleId();
 	windowText.append(fmt::format(" - FPS: {:.2f} {} {} [TitleId: {:08x}-{:08x}]", (double)fps, renderer, graphicMode, (uint32)(titleId >> 32), (uint32)(titleId & 0xFFFFFFFF)));
 
+	if (CafeSystem::IsTitlePaused())
+		windowText.append(" [Paused]");
+
 	if (ActiveSettings::IsOnlineEnabled())
 	{
 		if (ActiveSettings::GetNetworkService() == NetworkService::Nintendo)

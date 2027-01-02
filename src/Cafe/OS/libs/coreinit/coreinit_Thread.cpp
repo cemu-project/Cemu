@@ -61,6 +61,8 @@ namespace coreinit
 {
 	// scheduler state
 	std::atomic<bool> sSchedulerActive;
+	std::atomic<bool> sSchedulerPaused;
+	std::atomic<sint32> sBusyCoreCount;
 	std::vector<std::thread> sSchedulerThreads;
 	std::mutex sSchedulerStateMtx;
 
@@ -1218,7 +1220,9 @@ namespace coreinit
 		__OSUnlockScheduler();
 		while (true)
 		{
-			if (!g_coreRunQueueThreadCount[coreIndex].isZero()) // avoid hammering the lock on the main core if there is no runable thread
+			sSchedulerPaused.wait(true);
+			sBusyCoreCount.fetch_add(1);
+			if (!g_coreRunQueueThreadCount[coreIndex].isZero() && !sSchedulerPaused.load()) // avoid hammering the lock on the main core if there is no runable thread
 			{
 				__OSLockScheduler();
 				OSThread_t* nextThread = __OSGetNextRunableThread(coreIndex);
@@ -1235,7 +1239,10 @@ namespace coreinit
 				if(g_isMulticoreMode == false)
 					coreIndex = (coreIndex + 1) % 3;
 			}
-			else
+			sBusyCoreCount.fetch_sub(1);
+			if (sSchedulerPaused.load())
+				sBusyCoreCount.notify_all();
+			if (!isMainCore)
 			{
 				// wait for semaphore (only in multicore mode)
 				g_coreRunQueueThreadCount[t_assignedCoreIndex].waitUntilNonZero();
@@ -1281,7 +1288,7 @@ namespace coreinit
 
 		// find next thread to run
 		// for main thread we force switching to the idle loop since it calls __OSCheckSystemEvents()
-		if(isMainThread)
+		if(isMainThread || sSchedulerPaused.load(std::memory_order::relaxed))
 			Fiber::Switch(*g_idleLoopFiber[t_assignedCoreIndex]);
 		else if (OSThread_t* nextThread = __OSGetNextRunableThread(coreIndex))
 		{
@@ -1393,12 +1400,20 @@ namespace coreinit
 		return g_schedulerThreadHandles;
 	}
 
+	void __OSSchedulerResume()
+	{
+		PPCTimer_Resume();
+		sSchedulerPaused.store(false);
+		sSchedulerPaused.notify_all();
+	}
+
 	// starts PPC core emulation
 	void OSSchedulerBegin(sint32 numCPUEmulationThreads)
 	{
 		std::unique_lock _lock(sSchedulerStateMtx);
 		if (sSchedulerActive.exchange(true))
 			return;
+		sBusyCoreCount.store(0);
 		cemu_assert_debug(numCPUEmulationThreads == 1 || numCPUEmulationThreads == 3);
 		g_isMulticoreMode = numCPUEmulationThreads > 1;
 		if (numCPUEmulationThreads == 1)
@@ -1419,6 +1434,7 @@ namespace coreinit
 	{
 		std::unique_lock _lock(sSchedulerStateMtx);
 		sSchedulerActive.store(false);
+		__OSSchedulerResume();
 		for (size_t i = 0; i < Espresso::CORE_COUNT; i++)
 			g_coreRunQueueThreadCount[i].increment(); // make sure to wake up cores if they are paused and waiting for runnable threads
 		// wait for threads to stop execution
@@ -1449,6 +1465,29 @@ namespace coreinit
 	bool OSIsSchedulerActive()
 	{
 		return sSchedulerActive;
+	}
+
+	void OSSchedulerPause()
+	{
+		std::unique_lock _lock(sSchedulerStateMtx);
+		if (!sSchedulerActive)
+			return;
+		sSchedulerPaused.store(true);
+		while (sint32 busyCores = sBusyCoreCount.load())
+			sBusyCoreCount.wait(busyCores);
+		PPCTimer_Pause();
+		snd_core::AXOut_updateDevicePlayState(false);
+	}
+
+	void OSSchedulerResume()
+	{
+		std::unique_lock _lock(sSchedulerStateMtx);
+		__OSSchedulerResume();
+	}
+
+	bool OSIsSchedulerPaused()
+	{
+		return sSchedulerPaused;
 	}
 
 	CafeStaticVar<OSThread_t, PPC_CORE_COUNT> s_defaultThreads{coreinit::g_coreinitStaticData};

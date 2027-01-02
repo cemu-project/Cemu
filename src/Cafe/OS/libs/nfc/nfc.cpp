@@ -1,6 +1,7 @@
 #include "Cafe/OS/common/OSCommon.h"
 #include "Cafe/OS/RPL/rpl.h"
 #include "Cafe/OS/libs/nfc/nfc.h"
+#include "Cafe/HostTime.h"
 #include "Cafe/OS/libs/nn_nfp/nn_nfp.h"
 #include "Common/FileStream.h"
 
@@ -39,8 +40,8 @@ namespace nfc
 		bool hasTag;
 
 		uint32 nfcStatus;
-		std::chrono::time_point<std::chrono::system_clock> touchTime;
-		std::chrono::time_point<std::chrono::system_clock> discoveryTimeout;
+		std::chrono::steady_clock::time_point touchTime;
+		std::chrono::steady_clock::time_point discoveryTimeout;
 		struct {
 			NFCUid uid;
 			NFCUid mask;
@@ -301,7 +302,7 @@ namespace nfc
 		}
 
 		// Did the timeout expire?
-		if (ctx->discoveryTimeout < std::chrono::system_clock::now())
+		if (ctx->discoveryTimeout < HostTime::Now())
 		{
 			return true;
 		}
@@ -339,7 +340,7 @@ namespace nfc
 			}
 
 			// Check if the tag should be removed again
-			if (ctx->touchTime + std::chrono::seconds(2) < std::chrono::system_clock::now())
+			if (ctx->touchTime + std::chrono::seconds(2) < HostTime::Now())
 			{
 				ctx->nfcStatus &= ~NFC_STATUS_HAS_TAG;
 				ctx->tag = {};
@@ -539,11 +540,11 @@ namespace nfc
 		// If the discoveryTimeout is 0, no timeout
 		if (discoveryTimeout == 0)
 		{
-			ctx->discoveryTimeout = std::chrono::time_point<std::chrono::system_clock>::max();
+			ctx->discoveryTimeout = std::chrono::steady_clock::time_point::max();
 		}
 		else
 		{
-			ctx->discoveryTimeout = std::chrono::system_clock::now() + std::chrono::milliseconds(discoveryTimeout);
+			ctx->discoveryTimeout = HostTime::Now() + std::chrono::milliseconds(discoveryTimeout);
 		}
 
 		return NFC_RESULT_SUCCESS;
@@ -577,11 +578,11 @@ namespace nfc
 		// If the discoveryTimeout is 0, no timeout
 		if (discoveryTimeout == 0)
 		{
-			ctx->discoveryTimeout = std::chrono::time_point<std::chrono::system_clock>::max();
+			ctx->discoveryTimeout = std::chrono::steady_clock::time_point::max();
 		}
 		else
 		{
-			ctx->discoveryTimeout = std::chrono::system_clock::now() + std::chrono::milliseconds(discoveryTimeout);
+			ctx->discoveryTimeout = HostTime::Now() + std::chrono::milliseconds(discoveryTimeout);
 		}
 
 		memcpy(&ctx->filter.uid, uid, sizeof(*uid));
@@ -628,11 +629,11 @@ namespace nfc
 		// If the discoveryTimeout is 0, no timeout
 		if (discoveryTimeout == 0)
 		{
-			ctx->discoveryTimeout = std::chrono::time_point<std::chrono::system_clock>::max();
+			ctx->discoveryTimeout = std::chrono::steady_clock::time_point::max();
 		}
 		else
 		{
-			ctx->discoveryTimeout = std::chrono::system_clock::now() + std::chrono::milliseconds(discoveryTimeout);
+			ctx->discoveryTimeout = HostTime::Now() + std::chrono::milliseconds(discoveryTimeout);
 		}
 
 		memcpy(&ctx->filter.uid, uid, sizeof(*uid));
@@ -712,7 +713,7 @@ namespace nfc
 
 		ctx->nfcStatus |= NFC_STATUS_HAS_TAG;
 		ctx->tagPath = filePath;
-		ctx->touchTime = std::chrono::system_clock::now();
+		ctx->touchTime = HostTime::Now();
 
 		*nfcError = NFC_TOUCH_TAG_ERROR_NONE;
 		return true;

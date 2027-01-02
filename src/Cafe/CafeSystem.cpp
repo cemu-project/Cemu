@@ -989,6 +989,21 @@ namespace CafeSystem
 		return sSystemRunning;
 	}
 
+	void PauseTitle()
+	{
+		coreinit::OSSchedulerPause();
+	}
+
+	void ResumeTitle()
+	{
+		coreinit::OSSchedulerResume();
+	}
+
+	bool IsTitlePaused()
+	{
+		return coreinit::OSIsSchedulerPaused();
+	}
+
 	TitleId GetForegroundTitleId()
 	{
 		cemu_assert_debug(sForegroundTitleId != 0);

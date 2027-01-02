@@ -12,6 +12,42 @@
 uint64 _rdtscLastMeasure = 0;
 uint64 _rdtscFrequency = 0;
 
+// indicate paused state in offset to avoid branch in GetPausableTsc
+constexpr uint64 kTscPausedBit = 1ull << 63;
+// force tsc state on its own cache line to minimize load cost
+struct alignas(128) TimerState
+{
+	std::atomic<uint64> offsetOrPausedTsc{0};
+	uint64 tscToNanosecondsMul{0};
+};
+static TimerState s_tscState;
+
+uint64 PPCTimer_GetPausableTsc()
+{
+	const uint64 tsc = __rdtsc();
+	const uint64 state = s_tscState.offsetOrPausedTsc.load(std::memory_order::relaxed);
+	// top bit indicates paused state, mask off tsc at pause
+	const uint64 pausedMask = (uint64)((sint64)state >> 63);
+	// if paused returns tsc at pause, otherwise returns tsc - total paused offset
+	return ((state & ~kTscPausedBit) & pausedMask) | ((tsc - state) & ~pausedMask);
+}
+
+void PPCTimer_Pause()
+{
+	const uint64 offset = s_tscState.offsetOrPausedTsc.load();
+	if (offset & kTscPausedBit)
+		return;
+	s_tscState.offsetOrPausedTsc.store((__rdtsc() - offset) | kTscPausedBit, std::memory_order::relaxed);
+}
+
+void PPCTimer_Resume()
+{
+	const uint64 state = s_tscState.offsetOrPausedTsc.load();
+	if (!(state & kTscPausedBit))
+		return;
+	s_tscState.offsetOrPausedTsc.store(__rdtsc() - (state & ~kTscPausedBit), std::memory_order::relaxed);
+}
+
 struct uint128_t
 {
 	uint64 low;
@@ -71,7 +107,10 @@ uint64 PPCTimer_estimateRDTSCFrequency()
 
 int PPCTimer_initThread()
 {
-	_rdtscFrequency = PPCTimer_estimateRDTSCFrequency();
+	const uint64 frequency = PPCTimer_estimateRDTSCFrequency();
+	// nanoseconds per tick (Q32.32)
+	s_tscState.tscToNanosecondsMul = (1000000000ull << 32) / frequency;
+	_rdtscFrequency = frequency;
 	return 0;
 }
 
@@ -79,14 +118,14 @@ void PPCTimer_init()
 {
 	std::thread t(PPCTimer_initThread);
 	t.detach();
-	_rdtscLastMeasure = __rdtsc();
+	_rdtscLastMeasure = PPCTimer_GetPausableTsc();
 }
 
 uint64 _tickSummary = 0;
 
 void PPCTimer_start()
 {
-	_rdtscLastMeasure = __rdtsc();
+	_rdtscLastMeasure = PPCTimer_GetPausableTsc();
 	_tickSummary = 0;
 }
 
@@ -111,6 +150,13 @@ uint64 PPCTimer_tscToMicroseconds(uint64 us)
 	return microseconds;
 }
 
+uint64 PPCTimer_TscToNanoseconds(uint64 tsc)
+{
+	uint64 high;
+	const uint64 low = _umul128(tsc, s_tscState.tscToNanosecondsMul, &high);
+	return (high << 32) | (low >> 32);
+}
+
 bool PPCTimer_isReady()
 {
 	return _rdtscFrequency != 0;
@@ -128,7 +174,7 @@ uint64 PPCTimer_getFromRDTSC()
 {
 	sTimerSpinlock.lock();
 	_mm_mfence();
-	uint64 rdtscCurrentMeasure = __rdtsc();
+	uint64 rdtscCurrentMeasure = PPCTimer_GetPausableTsc();
 	uint64 rdtscDif = rdtscCurrentMeasure - _rdtscLastMeasure;
 	// optimized max(rdtscDif, 0) without conditionals
 	rdtscDif = rdtscDif & ~(uint64)((sint64)rdtscDif >> 63);

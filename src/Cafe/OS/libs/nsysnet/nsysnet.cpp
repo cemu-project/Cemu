@@ -4,6 +4,7 @@
 #include "Cafe/IOSU/legacy/iosu_crypto.h"
 #include "Cafe/OS/libs/coreinit/coreinit_Time.h"
 #include "Cafe/OS/libs/coreinit/coreinit_GHS.h"
+#include "Cafe/HostTime.h"
 
 #include "Common/socket.h"
 
@@ -1222,7 +1223,7 @@ void nsysnetExport_select(PPCInterpreter_t* hCPU)
 	}
 
 	uint64 msTimeout = (_swapEndianU32(timeOut->tv_usec) / 1000) + (_swapEndianU32(timeOut->tv_sec) * 1000);
-	uint32 startTime = GetTickCount();
+	const auto startTime = HostTime::Now();
 	while (true)
 	{
 		int hostnfds = -1;
@@ -1248,7 +1249,7 @@ void nsysnetExport_select(PPCInterpreter_t* hCPU)
 		else if (r == 0)
 		{
 			// check for timeout
-			if ((GetTickCount() - startTime) >= msTimeout )
+			if (HostTime::Now() - startTime >= std::chrono::milliseconds(msTimeout))
 			{
 				// timeout
 				_setSockError(WU_SO_SUCCESS);

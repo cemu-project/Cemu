@@ -1,6 +1,7 @@
 #include <util/helpers/helpers.h>
 #include "iosu_pdm.h"
 #include "Cafe/CafeSystem.h"
+#include "Cafe/HostTime.h"
 #include "config/ActiveSettings.h"
 #include "Common/FileStream.h"
 #include "util/helpers/Semaphore.h"
@@ -391,14 +392,14 @@ namespace iosu
 			SetThreadName("PlayDiaryThread");
 			PlayStatsEntry* playStatsEntry = PlayStats_BeginNewTracking(titleId);
 
-			auto startTime = std::chrono::steady_clock::now();
+			auto startTime = HostTime::Now();
 			uint32 prevMinuteCounter = 0;
 			while (true)
 			{
 				sPDMSem.decrementWithWaitAndTimeout(15000);
 				if (sPDMRequestExitThread.load(std::memory_order::relaxed))
 					break;
-				auto currentTime = std::chrono::steady_clock::now();
+				auto currentTime = HostTime::Now();
 				uint32 elapsedMinutes = std::chrono::duration_cast<std::chrono::minutes>(currentTime - startTime).count();
 				if (elapsedMinutes > prevMinuteCounter)
 				{
