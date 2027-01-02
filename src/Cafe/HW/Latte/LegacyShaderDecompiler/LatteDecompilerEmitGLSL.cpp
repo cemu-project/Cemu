@@ -407,7 +407,7 @@ struct ALUClauseTemporariesState
 				else
 					continue;
 				// track GPR read
-				if ((registerChannelWriteMask[(readGPRIndex * 4 + aluInstruction.sourceOperand[f].chan) / 8] & (1 << ((readGPRIndex * 4 + aluInstruction.sourceOperand[f].chan) % 8))) != 0)
+				if ((registerChannelWriteMask[(readGPRIndex * 4 + readGPRChannel) / 8] & (1 << ((readGPRIndex * 4 + readGPRChannel) % 8))) != 0)
 				{
 					// register is overwritten by previous instruction, a temporary variable is required
 					if (GetTemporaryForGPR(readGPRIndex, readGPRChannel) < 0)

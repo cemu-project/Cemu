@@ -578,6 +578,18 @@ void LatteDecompiler_ParseALUClause(LatteDecompilerShader* shaderContext, LatteD
 		indexInGroup++;
 		if( isLastInGroup )
 		{
+            // if xyzw and transcendental instruction slot write to the same GPR and channel then the transcendental instruction wins
+            // to handle this we mask out writes that are overwritten by transcendental writes
+			auto& lastIns = cfInstruction->instructionsALU.back();
+			if (lastIns.aluUnit == 4 && lastIns.writeMask && !lastIns.destRel && (lastIns.isOP3 || lastIns.opcode != ALU_OP2_INST_NOP))
+			{
+				for(auto& earlierIns : std::span(cfInstruction->instructionsALU.end() - indexInGroup, cfInstruction->instructionsALU.end() - 1)) // indexInGroup is equivalent to group size at this point
+				{
+					if (!earlierIns.destRel && earlierIns.destGpr == lastIns.destGpr && earlierIns.destElem == lastIns.destElem)
+						earlierIns.writeMask = 0;
+				}
+			}
+
 			// load literal data
 			if( literalMask )
 			{
