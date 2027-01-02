@@ -299,6 +299,8 @@ public:
 	size_t GetTotalMemoryForBufferType(VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, size_t minimumBufferSize = 16 * 1024 * 1024);
 
 	bool CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory) const; // same as CreateBuffer but doesn't throw exception on failure
+	bool CreateReadbackBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buffer, VkDeviceMemory& bufferMemory, void*& mappedPtr, bool& requiresInvalidate) const; // creates and maps a host visible buffer for GPU->CPU transfers. Prefers cached memory but falls back to uncached. If requiresInvalidate is set then InvalidateReadbackMemory() has to be called before the CPU reads new data
+	void InvalidateReadbackMemory(VkDeviceMemory bufferMemory, VkDeviceSize offset, VkDeviceSize size) const;
 	bool CreateBufferFromHostMemory(void* hostPointer, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory) const;
 
 	void DeleteBuffer(VkBuffer& buffer, VkDeviceMemory& deviceMem) const;

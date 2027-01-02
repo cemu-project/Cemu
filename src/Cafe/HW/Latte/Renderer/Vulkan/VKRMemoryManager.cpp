@@ -496,6 +496,54 @@ bool VKRMemoryManager::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
 	return true;
 }
 
+// upper limit for nonCoherentAtomSize according to the Vulkan spec
+static constexpr VkDeviceSize READBACK_INVALIDATE_ALIGNMENT = 256;
+
+bool VKRMemoryManager::CreateReadbackBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buffer, VkDeviceMemory& bufferMemory, void*& mappedPtr, bool& requiresInvalidate) const
+{
+	mappedPtr = nullptr;
+	requiresInvalidate = false;
+	size = (size + READBACK_INVALIDATE_ALIGNMENT - 1) & ~(READBACK_INVALIDATE_ALIGNMENT - 1); // makes sure that aligned invalidate ranges never exceed the allocation
+	// cached memory is strongly preferred since CPU reads from uncached memory are slow
+	bool isAllocated = CreateBuffer(size, usage, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, buffer, bufferMemory);
+	if (!isAllocated)
+	{
+		isAllocated = CreateBuffer(size, usage, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, buffer, bufferMemory);
+		requiresInvalidate = isAllocated; // not guaranteed to be coherent
+	}
+	// some drivers (e.g. PanVK) don't expose any cached memory type. Vulkan guarantees that a host visible + coherent type exists for buffers
+	if (!isAllocated)
+		isAllocated = CreateBuffer(size, usage, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, buffer, bufferMemory);
+	if (!isAllocated)
+	{
+		// CreateBuffer can leave stale handles behind on failure
+		buffer = VK_NULL_HANDLE;
+		bufferMemory = VK_NULL_HANDLE;
+		return false;
+	}
+	if (VkResult r = vkMapMemory(m_vkr->GetLogicalDevice(), bufferMemory, 0, VK_WHOLE_SIZE, 0, &mappedPtr); r != VK_SUCCESS)
+	{
+		cemuLog_log(LogType::Force, "Failed to map readback buffer memory (error {})", (sint32)r);
+		DeleteBuffer(buffer, bufferMemory);
+		mappedPtr = nullptr;
+		return false;
+	}
+	return true;
+}
+
+void VKRMemoryManager::InvalidateReadbackMemory(VkDeviceMemory bufferMemory, VkDeviceSize offset, VkDeviceSize size) const
+{
+	const VkDeviceSize rangeStart = offset & ~(READBACK_INVALIDATE_ALIGNMENT - 1);
+	const VkDeviceSize rangeEnd = (offset + size + READBACK_INVALIDATE_ALIGNMENT - 1) & ~(READBACK_INVALIDATE_ALIGNMENT - 1);
+	VkMappedMemoryRange range{};
+	range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+	range.memory = bufferMemory;
+	range.offset = rangeStart;
+	range.size = rangeEnd - rangeStart;
+	if (VkResult r = vkInvalidateMappedMemoryRanges(m_vkr->GetLogicalDevice(), 1, &range); r != VK_SUCCESS)
+		cemuLog_log(LogType::Force, "Failed to invalidate readback memory (error {})", (sint32)r);
+}
+
 bool VKRMemoryManager::CreateBufferFromHostMemory(void* hostPointer, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer& buffer, VkDeviceMemory& bufferMemory) const
 {
 	VkBufferCreateInfo bufferInfo{};

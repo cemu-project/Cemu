@@ -14,10 +14,7 @@ public:
 	bool IsFinished() override;
 	void ForceFinish() override;
 
-	uint8* GetData() override
-	{
-		return m_buffer_ptr + m_buffer_offset;
-	}
+	uint8* GetData() override;
 
 	uint32 GetImageSize() const
 	{
