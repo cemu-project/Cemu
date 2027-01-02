@@ -13,6 +13,7 @@
 #include "Cafe/HW/Latte/Renderer/Metal/MetalQuery.h"
 #include "Cafe/HW/Latte/Renderer/Metal/LatteToMtl.h"
 #include "Cafe/HW/Latte/Renderer/Metal/UtilityShaderSource.h"
+#include "Cafe/HW/Latte/Renderer/GamepadRTPStream/GamepadRTPStream.h"
 
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/Core/LatteIndices.h"
@@ -333,6 +334,9 @@ void MetalRenderer::Initialize()
 
 void MetalRenderer::Shutdown()
 {
+#if ENABLE_GAMEPAD_RTP
+    GamepadRTPStream::Shutdown();
+#endif
     // TODO: should shutdown both layers
     ImGui_ImplMetal_Shutdown();
     CommitCommandBuffer();
@@ -395,7 +399,19 @@ void MetalRenderer::SwapBuffers(bool swapTV, bool swapDRC)
 }
 
 void MetalRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool padView) {
-	if (!m_screenshot_requested && m_screenshot_state == ScreenshotState::None)
+    const bool screenshotRequested = m_screenshot_requested || m_screenshot_state != ScreenshotState::None;
+#if ENABLE_GAMEPAD_RTP
+    // this seems like a nice place to grab the frame for the gamepad RTP stream
+    // check if we need to capture the frame, and then submit it at the end of the function
+	const bool rtpRequested = padView && GamepadRTPStream::ShouldCaptureFrame();
+    
+	if (rtpRequested)
+	{
+		auto* texMtl = static_cast<LatteTextureMtl*>(texView->baseTexture);
+		GamepadRTPStream::SubmitMetalFrame(this, texMtl->GetTexture());
+	}
+#endif
+	if (!screenshotRequested)
 		return;
 
 	if (m_mainLayer.GetDrawable())

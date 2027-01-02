@@ -418,6 +418,15 @@ struct CemuConfig
 	ConfigValue<bool> disable_screensaver{DISABLE_SCREENSAVER_DEFAULT};
 #undef DISABLE_SCREENSAVER_DEFAULT
 	ConfigValue<bool> play_boot_sound{false};
+#if ENABLE_GAMEPAD_RTP
+	ConfigValue<bool> host_gamepad_screen_rtp{false};
+	ConfigValue<std::string> rtp_address{"127.0.0.1"};
+	ConfigValue<sint32> rtp_port{5004};
+	ConfigValue<sint32> rtp_width{854};
+	ConfigValue<sint32> rtp_height{480};
+	ConfigValue<sint32> rtp_fps{60};
+	ConfigValue<sint32> rtp_bitrate_kbps{6000};
+#endif
 
 	std::vector<std::string> game_paths;
 	std::mutex game_cache_entries_mutex;
